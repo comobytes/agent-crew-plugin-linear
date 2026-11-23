@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createLinearPlugin } from './server.js';
+import { fakeRepo, setupPlugin } from './server.testutil.js';
+
+const KEY = 'lin_api_SECRET';
+const teams = [{ id: 't1', key: 'AGE', name: 'Agent Crew' }, { id: 't2', key: 'OPS', name: 'Ops' }];
+const statuses = [
+  { id: 's-triage', name: 'Triage', type: 'triage' }, { id: 's-todo', name: 'Todo', type: 'unstarted' },
+  { id: 's-prog', name: 'In Progress', type: 'started' }, { id: 's-done', name: 'Done', type: 'completed' },
+  { id: 's-dup', name: 'Duplicate', type: 'canceled' },
+];
+const issue = (n: number, extra: Record<string, unknown> = {}) => ({ identifier: `AGE-${n}`, title: `Issue ${n}`, url: `https://linear.app/x/issue/AGE-${n}`, priority: { value: 2, name: 'High' }, team: { key: 'AGE' }, labels: ['bug', { name: 'ui' }], ...extra });
+
+const answer = (name: string, args: Record<string, unknown>): unknown => {
+  if (name === 'list_teams') return { teams };
+  if (name === 'list_issue_statuses') return { statuses: args.team === 'AGE' ? statuses : [] };
+  if (name === 'list_issues') {
+    const inState = (list: unknown[], name: string) => list.map((i) => ({ ...(i as object), status: name }));
+    if (args.state === 's-todo') return args.cursor ? { issues: inState([issue(2)], 'Todo') } : { issues: inState([issue(1)], 'Todo'), hasNextPage: true, cursor: 'c1' };
+    if (args.state === 's-prog') return { issues: inState([issue(3), issue(1)], 'In Progress') };
+    return { issues: [] };
+  }
+  throw new Error(`unexpected ${name}`);
+};
+const setup = (opts: Partial<Parameters<typeof fakeRepo>[0]> = {}, settings: Record<string, string> = { apiKey: KEY }) => {
+  const fake = fakeRepo({ answer, ...opts });
+  return { ...fake, ...setupPlugin(createLinearPlugin(fake.repo), settings) };
+};
+
+test('registers the board routes next to the existing ones', () => {
+  const { routes } = setup();
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /issue', 'GET /issues', 'GET /prs', 'GET /states', 'GET /status', 'GET /teams', 'POST /issue']);
+});
+
+test('/teams reports the default team setting', async () => {
+  const { call } = setup({}, { apiKey: KEY, defaultTeam: 'OPS' });
+  assert.deepEqual(await call('GET /teams'), { teams, defaultTeam: 'OPS' });
+});
+
+test('/states returns the workflow states of the team (by key, case-insensitive)', async () => {
+  const { call, calls } = setup();
+  const out = (await call('GET /states', 'team=age')) as { states: unknown[] };
+  assert.equal(out.states.length, 5);
+  assert.deepEqual(out.states[0], statuses[0]);
+  assert.equal(calls.find((c) => c.name === 'list_issue_statuses')?.args.team, 'AGE');
+});
+
+test('/issues without a team stays the flat list of my open issues', async () => {
+  const { call, calls } = setup({
+    answer: (n, a) => (n === 'list_issues' ? { issues: [{ ...issue(1), state: { name: 'Todo' } }, { ...issue(9), state: { name: 'Done' } }] } : answer(n, a)),
+  });
+  const out = (await call('GET /issues')) as { issues: { key: string }[] };
+  assert.deepEqual(out.issues.map((i) => i.key), ['AGE-1']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.args.assignee, 'me');
+  assert.equal(calls[0]!.args.team, undefined);
+});
+
+test('/issues with a team lists only my issues per chosen state, paginated, tagged and de-duplicated', async () => {
+  const { call, calls } = setup();
+  const out = (await call('GET /issues', 'team=AGE&states=s-todo,s-prog')) as { issues: { key: string; status: string; statusType: string; stateId: string; labels: string[]; priority: string }[] };
+  assert.deepEqual(out.issues.map((i) => [i.key, i.status, i.statusType]), [['AGE-1', 'Todo', 'unstarted'], ['AGE-2', 'Todo', 'unstarted'], ['AGE-3', 'In Progress', 'started']]);
+  assert.deepEqual(out.issues[0]!.labels, ['bug', 'ui']);
+  assert.equal(out.issues[0]!.priority, 'High');
+  const lists = calls.filter((c) => c.name === 'list_issues');
+  assert.equal(lists.length, 3); // Todo page 1, Todo page 2, In Progress
+  assert.ok(lists.every((c) => c.args.assignee === 'me' && c.args.team === 'AGE'));
+  assert.equal(lists[1]!.args.cursor, 'c1');
+});
+
+test('omitted states mean open work; an empty list means nothing', async () => {
+  const { call, calls } = setup();
+  await call('GET /issues', 'team=AGE');
+  assert.deepEqual(calls.filter((c) => c.name === 'list_issues').map((c) => c.args.state).sort(), ['s-prog', 's-todo', 's-todo', 's-triage']);
+  calls.length = 0;
+  assert.deepEqual(await call('GET /issues', 'team=AGE&states='), { issues: [] });
+  assert.equal(calls.filter((c) => c.name === 'list_issues').length, 0);
+});
+
+test('rejects an unknown team and a state id from another team', async () => {
+  const { call } = setup();
+  await assert.rejects(() => call('GET /issues', 'team=NOPE'), /No team NOPE/);
+  await assert.rejects(() => call('GET /issues', 'team=AGE&states=s-todo,other-team-state'), /Unknown workflow state.*other-team-state/);
+  await assert.rejects(() => call('GET /states'), /Choose a team/);
+});
+
+test('refuses to list when the MCP tool cannot filter by assignee, team or state', async () => {
+  const { call, calls } = setup({ tools: { list_teams: [], list_issue_statuses: ['team'], list_issues: ['team', 'state', 'limit'] } });
+  await assert.rejects(() => call('GET /issues', 'team=AGE&states=s-todo'), /no assignee argument/);
+  assert.equal(calls.filter((c) => c.name === 'list_issues').length, 0);
+});
+
+test('refuses statuses when the tool has no team argument', async () => {
+  const { call } = setup({ tools: { list_teams: [], list_issue_statuses: [], list_issues: ['assignee', 'team', 'state'] } });
+  await assert.rejects(() => call('GET /states', 'team=AGE'), /no team argument/);
+});
+
+test('/prs batches one GraphQL query for the board and keeps only PR / MR attachments', async () => {
+  const { call, gqlCalls, calls } = setup({
+    graphql: () => ({ issues: { pageInfo: { hasNextPage: false }, nodes: [
+      { identifier: 'AGE-1', attachments: { nodes: [
+        { url: 'https://github.com/o/r/pull/7', title: 'Fix', sourceType: 'github', metadata: { status: 'merged' } },
+        { url: 'https://github.com/o/r/pull/7', title: 'dup', metadata: {} },
+        { url: 'https://example.com/doc', title: 'Doc' },
+        { url: 'javascript:alert(1)//pull/1', title: 'bad' },
+      ] } },
+      { identifier: 'AGE-2', attachments: { nodes: [{ url: 'https://gitlab.example.com/g/p/-/merge_requests/3', metadata: { draft: true } }, { url: 'https://github.com/o/r/pull/8', metadata: { state: 'weird' } }] } },
+      { identifier: 'AGE-3', attachments: { nodes: [] } },
+    ] } }),
+  });
+  const out = (await call('GET /prs', 'team=AGE&states=s-todo,s-prog')) as { prs: Record<string, unknown[]> };
+  assert.deepEqual(out.prs, {
+    'AGE-1': [{ url: 'https://github.com/o/r/pull/7', state: 'merged', title: 'Fix' }],
+    'AGE-2': [{ url: 'https://gitlab.example.com/g/p/-/merge_requests/3', state: 'draft' }, { url: 'https://github.com/o/r/pull/8' }],
+  });
+  assert.equal(gqlCalls.length, 1);
+  assert.deepEqual(gqlCalls[0]!.variables, { team: 't1', states: ['s-todo', 's-prog'], after: null });
+  assert.equal(gqlCalls[0]!.key, KEY);
+  assert.equal(calls.filter((c) => c.name === 'get_issue').length, 0); // no per-card request
+});
+
+test('/prs follows GraphQL pagination and skips the query when no state is chosen', async () => {
+  let n = 0;
+  const { call, gqlCalls } = setup({
+    graphql: (_k, _q, v) => (++n === 1
+      ? { issues: { pageInfo: { hasNextPage: true, endCursor: 'x' }, nodes: [] } }
+      : { issues: { pageInfo: { hasNextPage: false }, nodes: [{ identifier: 'AGE-5', attachments: { nodes: [{ url: 'https://github.com/o/r/pull/1' }] } }] }, after: v.after }),
+  });
+  assert.deepEqual(await call('GET /prs', 'team=AGE&states=s-todo'), { prs: { 'AGE-5': [{ url: 'https://github.com/o/r/pull/1' }] } });
+  assert.equal(gqlCalls[1]!.variables.after, 'x');
+  gqlCalls.length = 0;
+  assert.deepEqual(await call('GET /prs', 'team=AGE&states='), { prs: {} });
+  assert.equal(gqlCalls.length, 0);
+});
+
+test('without an API key every board route asks for one, and the key is never in a response', async () => {
+  const { call } = setup({}, {});
+  for (const r of ['GET /teams', 'GET /states', 'GET /issues', 'GET /prs']) await assert.rejects(() => call(r, 'team=AGE'), /Set your Linear API key/);
+  const ok = setup({ graphql: () => ({ issues: { pageInfo: { hasNextPage: false }, nodes: [] } }) });
+  for (const r of ['GET /teams', 'GET /states', 'GET /issues', 'GET /prs']) assert.ok(!JSON.stringify(await ok.call(r, 'team=AGE')).includes(KEY));
+});
+
+test('auth and network errors from Linear reach the client as clear messages', async () => {
+  const bad = setup({ graphql: () => { throw new Error('Linear rejected the API key'); } });
+  await assert.rejects(() => bad.call('GET /prs', 'team=AGE&states=s-todo'), /rejected the API key/);
+  const down = createLinearPlugin({
+    withSession: async () => { throw new Error("Could not reach Linear's MCP server: offline"); },
+    graphql: async () => { throw new Error('unused'); },
+  });
+  await assert.rejects(() => setupPlugin(down, { apiKey: KEY }).call('GET /issues', 'team=AGE'), /Could not reach/);
+});
+
+test('an empty ?team= is an error, not the flat all-teams list', async () => {
+  const { call, calls } = setup();
+  await assert.rejects(() => call('GET /issues', 'team='), /Choose a team/);
+  assert.equal(calls.filter((c) => c.name === 'list_issues').length, 0);
+});
+
+test('a row that says it is in another state is an error, not a silently dropped card', async () => {
+  const withRow = (row: Record<string, unknown>) => setup({ answer: (n, a) => (n === 'list_issues' ? { issues: [row] } : answer(n, a)) }).call('GET /issues', 'team=AGE&states=s-todo');
+  await assert.rejects(() => withRow({ ...issue(2), state: { id: 's-prog', name: 'In Progress', type: 'started' } }), /AGE-2 outside the state Todo/);
+  await assert.rejects(() => withRow({ ...issue(3), status: 'Backlog' }), /AGE-3 outside the state Todo/);
+  await assert.rejects(() => withRow({ ...issue(4), statusType: 'started' }), /AGE-4 outside the state Todo/);
+  await assert.rejects(() => withRow(issue(5)), /did not say which state AGE-5/);
+  assert.equal(((await withRow({ ...issue(6), status: 'todo' })) as { issues: unknown[] }).issues.length, 1);
+});
+
+test('an unreadable answer is an error, not an empty board', async () => {
+  const garble = (only: string | null) => {
+    const fake = fakeRepo({ answer });
+    return createLinearPlugin({
+      ...fake.repo,
+      withSession: (k, fn) => fake.repo.withSession(k, (s) => fn({ ...s, call: async (name, args) => (only === null || name === only ? 'Sorry, something went wrong' : s.call(name, args)) })),
+    });
+  };
+  await assert.rejects(() => setupPlugin(garble('list_issues'), { apiKey: KEY }).call('GET /issues', 'team=AGE&states=s-todo'), /could not be read/);
+  await assert.rejects(() => setupPlugin(garble(null), { apiKey: KEY }).call('GET /teams'), /could not be read/);
+});
+
+test('hitting the page cap is an error instead of a silently short board', async () => {
+  let n = 0;
+  const { call, calls } = setup({
+    answer: (name, a) => (name === 'list_issues' ? { issues: [{ ...issue(++n), status: 'Todo' }], hasNextPage: true, cursor: 'more' } : answer(name, a)),
+  });
+  await assert.rejects(() => call('GET /issues', 'team=AGE&states=s-todo'), /Too many issues/);
+  assert.equal(calls.filter((c) => c.name === 'list_issues').length, 10);
+});
+
+test('PR links need a path boundary; self-hosted GitHub works through sourceType', async () => {
+  const { call } = setup({
+    graphql: () => ({ issues: { pageInfo: { hasNextPage: false }, nodes: [{ identifier: 'AGE-1', attachments: { nodes: [
+      { url: 'https://github.com/o/r/pull/7abc' },
+      { url: 'https://git.corp.example/o/r/pull/7', sourceType: 'github' },
+      { url: 'https://git.corp.example/o/r/pull/8' },
+    ] } }] } }),
+  });
+  assert.deepEqual(await call('GET /prs', 'team=AGE&states=s-todo'), { prs: { 'AGE-1': [{ url: 'https://git.corp.example/o/r/pull/7' }] } });
+});

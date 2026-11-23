@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@agent-crew/plugin-sdk": [
+        "/Users/marco/Desktop/agent-crew/plugin-sdk/index.ts"
+      ],
+      "@agent-crew/plugin-sdk/web": [
+        "/Users/marco/Desktop/agent-crew/plugin-sdk/web.ts"
+      ],
+      "*": [
+        "/Users/marco/Desktop/agent-crew/node_modules/@types/*",
+        "/Users/marco/Desktop/agent-crew/node_modules/*"
+      ]
+    }
+  },
+  "include": [
+    "src"
+  ]
+}

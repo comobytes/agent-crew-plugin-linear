@@ -1,0 +1,13 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "version": "1.1.0",
+  "description": "See your Linear issues as a board by team and workflow state, start a task from any card, see PR links, create tickets from the Linear tab, and let agents read and create tickets. Talks to Linear's MCP server (mcp.linear.app) with a personal API key.",
+  "server": "server.mjs",
+  "web": "web.js",
+  "tab": { "title": "Linear", "icon": "tool" },
+  "settings": [
+    { "key": "apiKey", "label": "Linear API key", "type": "secret", "description": "Personal API key: Linear → Settings → Account → Security & access → Personal API keys." },
+    { "key": "defaultTeam", "label": "Default team key", "type": "string", "description": "Optional, e.g. ENG. Team used when creating a ticket without choosing one." }
+  ]
+}
