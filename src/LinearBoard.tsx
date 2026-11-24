@@ -31,7 +31,7 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs
 );
 
 /** My issues in one team, by workflow state, with PR links and a Start task button. */
-export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey }: { ctx: WebPluginContext; defaultTeam?: string; teams: LinearTeam[]; reloadKey: number }) => {
+export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { ctx: WebPluginContext; defaultTeam?: string; teams: LinearTeam[]; reloadKey: number; onCount?: (n: number | null) => void }) => {
   const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
   const [notice, setNotice] = useState<string | null>(null);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard), [ctx]);
@@ -55,6 +55,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey }: { ctx: WebPl
   };
 
   const { team, states, selected, issues, prs, prsFailed, error } = board;
+  useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
   const columns = groupIssuesByState(issues ?? [], states);
   return (
     <Flex vertical gap={12}>
