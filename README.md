@@ -1,6 +1,6 @@
 # Linear plugin
 
-Connects Agent Crew to [Linear](https://linear.app) through Linear's MCP server (`mcp.linear.app`), authenticated with a personal API key.
+Connects Agent Crew to [Linear](https://linear.app) through Linear's MCP server (`mcp.linear.app`), authenticated with a personal API key. The plugin declares this as its sign-in method (MCP server `https://mcp.linear.app/mcp` with the `apiKey` setting), so the Integrations page shows it and **test** connects with the key.
 
 ## Features
 

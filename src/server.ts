@@ -4,8 +4,11 @@ import { linearRepository, type LinearRepository } from './linear.repository.js'
 import { createLinearService } from './linear.service.js';
 
 /** The plugin over a repository, so tests can stub Linear. */
-export const createLinearPlugin = (repo: LinearRepository) => definePlugin({
+export const createLinearPlugin = (repo: LinearRepository) => {
+  let getSettings: () => Record<string, string | number | boolean | undefined> = () => ({});
+  return definePlugin({
   setup(ctx) {
+    getSettings = () => ctx.settings.get();
     const linear = createLinearService(repo, () => ctx.settings.get());
 
     ctx.router
@@ -67,11 +70,23 @@ export const createLinearPlugin = (repo: LinearRepository) => definePlugin({
     );
   },
 
+  /** The one method is the MCP server with the API key: connect with it and list the tools. */
+  async checkAuth() {
+    const key = String(getSettings().apiKey ?? '').trim();
+    if (!key) return { state: 'off', title: 'No API key set', detail: 'Set your Linear API key in Settings → Plugins → Linear.', reason: 'not-set' };
+    try { await repo.withSession(key, async () => undefined); } catch (e) {
+      const message = (e as Error).message;
+      return { state: 'error', title: /rejected/i.test(message) ? 'Linear rejected the API key' : 'Linear could not be reached', detail: message, reason: /rejected/i.test(message) ? 'rejected' : 'error' };
+    }
+    return { state: 'ok', title: 'Connected to mcp.linear.app', host: 'mcp.linear.app', reason: 'ok' };
+  },
+
   async validateSettings(values) {
     const key = String(values.apiKey ?? '').trim();
     if (!key) return;
     try { await repo.withSession(key, async () => undefined); } catch (e) { throw new Error(`Linear: ${(e as Error).message}`); }
   },
-});
+  });
+};
 
 export default createLinearPlugin(linearRepository);

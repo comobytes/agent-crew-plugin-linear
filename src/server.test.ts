@@ -237,3 +237,21 @@ test('/config defaults the triage skill and shows the view', async () => {
   assert.deepEqual(await setup().call('GET /config'), { defaultTriageSkill: 'triage-investigation', showTriage: true });
   assert.deepEqual(await setup({}, { apiKey: KEY, defaultTriageSkill: 'product-loop', showTriage: 'false' }).call('GET /config'), { defaultTriageSkill: 'product-loop', showTriage: false });
 });
+
+test('plugin.json declares the MCP sign-in with the API key setting', async () => {
+  const { readFileSync } = await import('node:fs');
+  const m = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8')) as { auth: { kind: string; server: string; setting: string }[]; settings: { key: string; type: string }[] };
+  assert.deepEqual(m.auth.map((a) => [a.kind, a.server, a.setting]), [['mcp', 'https://mcp.linear.app/mcp', 'apiKey']]);
+  assert.equal(m.settings.find((s) => s.key === 'apiKey')?.type, 'secret');
+});
+
+test('checkAuth tests the API key against Linear and names the problem', async () => {
+  const ok = createLinearPlugin(fakeRepo({ answer: () => [] }).repo);
+  setupPlugin(ok, { apiKey: KEY });
+  assert.equal((await ok.checkAuth?.({ kind: 'mcp' }))?.state, 'ok');
+  setupPlugin(ok, {});
+  assert.equal((await ok.checkAuth?.({ kind: 'mcp' }))?.reason, 'not-set');
+  const bad = createLinearPlugin({ withSession: async () => { throw new Error('Linear rejected the API key'); }, graphql: async () => ({}) } as never);
+  setupPlugin(bad, { apiKey: KEY });
+  assert.equal((await bad.checkAuth?.({ kind: 'mcp' }))?.reason, 'rejected');
+});

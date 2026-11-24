@@ -1,4 +1,4 @@
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/web.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback: useCallback2, useEffect: useEffect3, useState: useState3 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -7,7 +7,7 @@ const { Alert: Alert3, AutoComplete, Button: Button3, Card, Flex: Flex3, Segment
 // plugin-sdk/web.ts
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/linear.mappers.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/linear.mappers.ts
 var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 
 ${i.description}` : ""}${i.url ? `
@@ -15,7 +15,7 @@ ${i.description}` : ""}${i.url ? `
 Ticket: ${i.url}` : ""}`;
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/board.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/board.ts
 var COLUMN_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
 function groupIssuesByState(issues, states) {
   const rank = (type) => {
@@ -67,13 +67,13 @@ var saveTeam = (key) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/LinearBoard.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/LinearBoard.tsx
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert, Button, Empty, Flex, Select, Skeleton, Tag } = __shared_antd_3;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/boardLoader.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/boardLoader.ts
 var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null };
 function createBoardLoader(api, onChange) {
   let state = EMPTY;
@@ -141,7 +141,7 @@ function createBoardLoader(api, onChange) {
   };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/LinearBoard.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/LinearBoard.tsx
 const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_4;
 var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
@@ -310,13 +310,13 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/TriageView.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/TriageView.tsx
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState2 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography } = __shared_antd_6;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/triage.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/triage.ts
 var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
 var ms = (iso) => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -373,7 +373,7 @@ var saveView = (v) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/TriageView.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/TriageView.tsx
 const __shared_react_jsx_runtime_7 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_7;
 var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
@@ -581,7 +581,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/web.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/web.tsx
 const __shared_react_jsx_runtime_8 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_8;
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {

@@ -6,6 +6,9 @@
   "server": "server.mjs",
   "web": "web.js",
   "tab": { "title": "Linear", "icon": "tool" },
+  "auth": [
+    { "kind": "mcp", "server": "https://mcp.linear.app/mcp", "setting": "apiKey", "signIn": "Linear → Settings → Account → Security & access → Personal API keys" }
+  ],
   "settings": [
     { "key": "apiKey", "label": "Linear API key", "type": "secret", "description": "Personal API key: Linear → Settings → Account → Security & access → Personal API keys." },
     { "key": "defaultTeam", "label": "Default team key", "type": "string", "description": "Optional, e.g. ENG. Team used when creating a ticket without choosing one." },
