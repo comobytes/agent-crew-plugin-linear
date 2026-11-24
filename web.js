@@ -1,13 +1,13 @@
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/web.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback: useCallback2, useEffect: useEffect3, useState: useState3 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, AutoComplete, Button: Button3, Card: Card2, Collapse, Flex: Flex3, Input, Segmented, Select: Select3, Tag: Tag3, Typography: Typography3 } = __shared_antd_1;
+const { Alert: Alert3, AutoComplete, Button: Button3, Card, Flex: Flex3, Segmented, Tag: Tag3, Typography: Typography2 } = __shared_antd_1;
 
 // plugin-sdk/web.ts
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/linear.mappers.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/linear.mappers.ts
 var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 
 ${i.description}` : ""}${i.url ? `
@@ -15,7 +15,7 @@ ${i.description}` : ""}${i.url ? `
 Ticket: ${i.url}` : ""}`;
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/board.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/board.ts
 var COLUMN_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
 function groupIssuesByState(issues, states) {
   const rank = (type) => {
@@ -67,13 +67,13 @@ var saveTeam = (key) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/LinearBoard.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/LinearBoard.tsx
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert, Button, Card, Empty, Flex, Select, Skeleton, Tag, Typography } = __shared_antd_3;
+const { Alert, Button, Empty, Flex, Select, Skeleton, Tag } = __shared_antd_3;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/boardLoader.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/boardLoader.ts
 var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null };
 function createBoardLoader(api, onChange) {
   let state = EMPTY;
@@ -141,21 +141,56 @@ function createBoardLoader(api, onChange) {
   };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/LinearBoard.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/LinearBoard.tsx
 const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_4;
 var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
-var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsx(Card, { size: "small", style: { width: "100%" }, children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 6, children: [
-  /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, children: [
-    issue.url ? /* @__PURE__ */ jsx("a", { href: issue.url, target: "_blank", rel: "noreferrer", children: /* @__PURE__ */ jsx("b", { children: issue.key }) }) : /* @__PURE__ */ jsx("b", { children: issue.key }),
-    /* @__PURE__ */ jsx(Typography.Text, { type: "secondary", children: issue.priority })
+var CSS = `
+.lb{--lb-bg:#0b100e;--lb-card:#0e1512;--lb-line:#1d2925;--lb-fg:#e6efe9;--lb-dim:#7d8c85;--lb-accent:#3dff8f;--lb-warn:#f5a524;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
+.lb *{font-family:inherit}
+.lb-prompt{color:var(--lb-dim);font-size:12px}
+.lb-prompt b{color:var(--lb-fg);font-weight:400}
+.lb-title{font-size:30px;font-weight:700;margin:0;line-height:1.1}
+.lb-title i{color:var(--lb-accent);font-style:normal}
+.lb-bar{border:1px solid var(--lb-line);border-radius:8px;padding:10px 14px;background:var(--lb-card)}
+.lb-chip{cursor:pointer;user-select:none;border:1px solid var(--lb-line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--lb-dim);background:transparent;display:inline-flex;gap:6px;align-items:center}
+.lb-chip.on{border-color:#1f5a3c;color:var(--lb-fg);background:#0f2219}
+.lb-chip:hover{border-color:var(--lb-accent)}
+.lb-chip em{font-style:normal;font-size:11px;opacity:.7}
+.lb-col{border:1px solid var(--lb-line);border-radius:10px;padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
+.lb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.lb-col-h small{color:var(--lb-dim);font-size:10px;letter-spacing:.08em;font-weight:400}
+.lb-card{border:1px solid var(--lb-line);border-radius:8px;padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
+.lb-card:hover{border-color:#2b4a3b}
+.lb-key{color:var(--lb-dim);font-size:11px}
+.lb-key a{color:var(--lb-dim)}
+.lb-key a:hover{color:var(--lb-accent)}
+.lb-issue-title{font-size:13px;font-weight:700;line-height:1.35}
+.lb-label{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:4px;color:#c9a6ff;background:#1e1530;border:1px solid #3a2a5c}
+.lb-start{align-self:flex-end;font-size:12px;padding:3px 12px;border-radius:5px;border:1px solid var(--lb-accent);color:var(--lb-accent);background:transparent;cursor:pointer}
+.lb-start:hover{background:#0f2a1c}
+.lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
+.lb-btn:hover{border-color:var(--lb-accent)}
+.lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+`;
+var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
+var STATE_DOT = { triage: "#7d8c85", backlog: "#7d8c85", unstarted: "#e6efe9", started: "#f5a524", completed: "#3dff8f", canceled: "#7d8c85" };
+var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs("div", { className: "lb-card", children: [
+  /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", justify: "space-between", children: [
+    /* @__PURE__ */ jsxs("span", { className: "lb-key", children: [
+      issue.url ? /* @__PURE__ */ jsx("a", { href: issue.url, target: "_blank", rel: "noreferrer", children: issue.key }) : issue.key,
+      issue.priority ? ` \xB7 ${issue.priority}` : ""
+    ] }),
+    issue.url && /* @__PURE__ */ jsx("a", { className: "lb-key", href: issue.url, target: "_blank", rel: "noreferrer", "aria-label": `Open ${issue.key} in Linear`, children: "\u2197" })
   ] }),
-  /* @__PURE__ */ jsx(Typography.Text, { children: issue.title }),
-  !!issue.labels?.length && /* @__PURE__ */ jsx(Flex, { gap: 4, wrap: true, children: issue.labels.map((l) => /* @__PURE__ */ jsx(Tag, { style: { margin: 0 }, children: l }, l)) }),
-  prs.map((pr) => /* @__PURE__ */ jsx("a", { href: pr.url, target: "_blank", rel: "noreferrer", children: /* @__PURE__ */ jsx(Tag, { color: pr.state ? PR_COLORS[pr.state] : void 0, style: { cursor: "pointer" }, children: toPrText(pr) }) }, pr.url)),
-  prsFailed && /* @__PURE__ */ jsx(Typography.Text, { type: "secondary", style: { fontSize: 12 }, children: "PR links unavailable" }),
-  /* @__PURE__ */ jsx(Button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "Start task" })
-] }) });
+  /* @__PURE__ */ jsx("div", { className: "lb-issue-title", children: issue.title }),
+  !!issue.labels?.length && /* @__PURE__ */ jsx(Flex, { gap: 4, wrap: true, children: issue.labels.map((l) => /* @__PURE__ */ jsx("span", { className: "lb-label", children: l }, l)) }),
+  (prs.length > 0 || prsFailed) && /* @__PURE__ */ jsxs(Flex, { gap: 6, wrap: true, align: "center", children: [
+    prs.map((pr) => /* @__PURE__ */ jsx("a", { href: pr.url, target: "_blank", rel: "noreferrer", children: /* @__PURE__ */ jsx(Tag, { color: pr.state ? PR_COLORS[pr.state] : void 0, style: { cursor: "pointer", margin: 0 }, children: toPrText(pr) }) }, pr.url)),
+    prsFailed && /* @__PURE__ */ jsx("span", { className: "lb-key", children: "PR links unavailable" })
+  ] }),
+  /* @__PURE__ */ jsx("div", { className: "lb-sep", children: /* @__PURE__ */ jsx("button", { type: "button", className: "lb-start", onClick: () => onStart(issue), children: "\u25B7 start task" }) })
+] });
 var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
   const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
   const [notice, setNotice] = useState(null);
@@ -184,54 +219,104 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
     onCount?.(issues ? issues.length : null);
   }, [issues, onCount]);
   const columns = groupIssuesByState(issues ?? [], states);
-  return /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 12, children: [
-    /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, children: [
-      /* @__PURE__ */ jsx(
-        Select,
-        {
-          style: { width: 220 },
-          value: team,
-          onChange: (k) => {
-            saveTeam(k);
-            void loader.selectTeam(k);
-          },
-          options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
-          placeholder: "Team"
-        }
-      ),
-      /* @__PURE__ */ jsx(Button, { size: "small", onClick: () => void loader.refresh(), children: "Refresh" })
-    ] }),
-    !!states.length && /* @__PURE__ */ jsx(Flex, { gap: 6, wrap: true, children: states.map((s) => /* @__PURE__ */ jsx(
-      Tag.CheckableTag,
-      {
-        checked: !!selected?.includes(s.id),
-        onChange: (on) => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [s.id] : [])),
-        children: s.name
-      },
-      s.id
-    )) }),
-    notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
-    error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: () => void loader.refresh(), children: "Retry" }) }),
-    !error && issues === null && /* @__PURE__ */ jsx(Skeleton, { active: true }),
-    !error && issues?.length === 0 && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
-    !error && !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 12, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 8, style: { minWidth: 260, flex: "0 0 260px" }, children: [
-      /* @__PURE__ */ jsxs(Typography.Text, { strong: true, children: [
-        c.title,
-        " \xB7 ",
-        c.issues.length
+  const teamName = teams.find((t) => t.key === team)?.name;
+  const count = issues?.length;
+  return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
+    /* @__PURE__ */ jsx("style", { children: CSS }),
+    /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 16, children: [
+      /* @__PURE__ */ jsxs("div", { children: [
+        /* @__PURE__ */ jsxs("div", { className: "lb-prompt", children: [
+          "$ ",
+          /* @__PURE__ */ jsxs("b", { children: [
+            "linear issues --assignee me",
+            team ? ` --team ${team}` : ""
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs(Flex, { gap: 12, align: "baseline", wrap: true, style: { marginTop: 6 }, children: [
+          /* @__PURE__ */ jsxs("h2", { className: "lb-title", children: [
+            "Linear",
+            /* @__PURE__ */ jsx("i", { children: "." })
+          ] }),
+          /* @__PURE__ */ jsxs("span", { className: "lb-prompt", style: { fontSize: 13 }, children: [
+            "my issues",
+            count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
+          ] })
+        ] })
       ] }),
-      c.issues.map((i) => /* @__PURE__ */ jsx(IssueCard, { issue: i, prs: prs[i.key] ?? [], prsFailed, onStart: start }, i.key))
-    ] }, c.id)) })
+      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", children: [
+        /* @__PURE__ */ jsx(
+          Select,
+          {
+            style: { width: 220 },
+            value: team,
+            onChange: (k) => {
+              saveTeam(k);
+              void loader.selectTeam(k);
+            },
+            options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
+            placeholder: "Team",
+            "aria-label": teamName ? `Team ${teamName}` : "Team"
+          }
+        ),
+        /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: () => void loader.refresh(), children: "\u21BB refresh" })
+      ] }),
+      !!states.length && /* @__PURE__ */ jsxs(Flex, { className: "lb-bar", gap: 8, wrap: true, align: "center", children: [
+        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "state" }),
+        states.map((s) => {
+          const on = !!selected?.includes(s.id);
+          const n = columns.find((c) => c.id === s.id)?.issues.length;
+          return /* @__PURE__ */ jsxs(
+            "span",
+            {
+              role: "button",
+              tabIndex: 0,
+              "aria-pressed": on,
+              className: `lb-chip${on ? " on" : ""}`,
+              onClick: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id])),
+              onKeyDown: (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.currentTarget.click();
+                }
+              },
+              children: [
+                /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[s.type] ?? "#7d8c85" }, children: "\u25CF" }),
+                s.name,
+                on && n !== void 0 && /* @__PURE__ */ jsx("em", { children: n })
+              ]
+            },
+            s.id
+          );
+        })
+      ] }),
+      notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
+      error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: () => void loader.refresh(), children: "Retry" }) }),
+      !error && issues === null && /* @__PURE__ */ jsx(Skeleton, { active: true }),
+      !error && issues?.length === 0 && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
+      !error && !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
+        /* @__PURE__ */ jsxs("div", { className: "lb-col-h", children: [
+          /* @__PURE__ */ jsxs("span", { children: [
+            /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[c.type] ?? "#7d8c85" }, children: "\u25CF" }),
+            " ",
+            c.title,
+            " ",
+            /* @__PURE__ */ jsx("span", { className: "lb-key", children: c.issues.length })
+          ] }),
+          /* @__PURE__ */ jsx("small", { children: COLUMN_TAG[c.type] ?? "" })
+        ] }),
+        c.issues.map((i) => /* @__PURE__ */ jsx(IssueCard, { issue: i, prs: prs[i.key] ?? [], prsFailed, onStart: start }, i.key))
+      ] }) }, c.id)) })
+    ] })
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/TriageView.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/TriageView.tsx
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState2 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography: Typography2 } = __shared_antd_6;
+const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography } = __shared_antd_6;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/triage.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/triage.ts
 var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
 var ms = (iso) => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -288,7 +373,7 @@ var saveView = (v) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/TriageView.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/TriageView.tsx
 const __shared_react_jsx_runtime_7 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_7;
 var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
@@ -300,17 +385,17 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
   return /* @__PURE__ */ jsxs2(Flex2, { gap: 12, align: "flex-start", onClick: onSelect, style: { padding: 8, cursor: "pointer", border: "1px solid rgba(128,128,128,.3)", borderRadius: 6, background: selected ? "rgba(128,128,128,.12)" : void 0 }, children: [
     /* @__PURE__ */ jsxs2(Flex2, { vertical: true, gap: 2, style: { flex: 1, minWidth: 0 }, children: [
       /* @__PURE__ */ jsxs2(Flex2, { gap: 8, wrap: true, align: "center", children: [
-        /* @__PURE__ */ jsx2(Typography2.Text, { type: "secondary", children: issue.priority }),
+        /* @__PURE__ */ jsx2(Typography.Text, { type: "secondary", children: issue.priority }),
         /* @__PURE__ */ jsx2("b", { children: issue.key }),
         /* @__PURE__ */ jsx2("span", { children: issue.title })
       ] }),
-      /* @__PURE__ */ jsxs2(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: [
+      /* @__PURE__ */ jsxs2(Typography.Text, { type: "secondary", style: { fontSize: 12 }, children: [
         "via ",
         SOURCE_LABELS[issue.source],
         issue.sourceDetail ? ` \xB7 ${issue.sourceDetail}` : "",
         issue.reporter ? ` \xB7 ${issue.reporter}` : ""
       ] }),
-      run?.state === "running" && /* @__PURE__ */ jsxs2(Typography2.Text, { style: { fontSize: 12 }, children: [
+      run?.state === "running" && /* @__PURE__ */ jsxs2(Typography.Text, { style: { fontSize: 12 }, children: [
         "\u25CF ",
         run.skill,
         " \xB7 ",
@@ -320,12 +405,12 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
           /* @__PURE__ */ jsx2("a", { href: run.url, onClick: (e) => e.stopPropagation(), children: "open run \u2192" })
         ] })
       ] }),
-      run?.state === "done" && /* @__PURE__ */ jsxs2(Typography2.Text, { style: { fontSize: 12, color: "#722ed1" }, children: [
+      run?.state === "done" && /* @__PURE__ */ jsxs2(Typography.Text, { style: { fontSize: 12, color: "#722ed1" }, children: [
         run.summary || "Report ready",
         " \xB7 ",
         /* @__PURE__ */ jsx2("a", { onClick: onSelect, children: "read report \u2192" })
       ] }),
-      run?.state === "failed" && /* @__PURE__ */ jsxs2(Typography2.Text, { type: "danger", style: { fontSize: 12 }, children: [
+      run?.state === "failed" && /* @__PURE__ */ jsxs2(Typography.Text, { type: "danger", style: { fontSize: 12 }, children: [
         run.skill,
         " failed"
       ] })
@@ -349,32 +434,32 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
   ] });
 };
 var Detail = ({ issue, run, host }) => /* @__PURE__ */ jsxs2(Flex2, { vertical: true, gap: 8, style: { flex: "0 0 340px", minWidth: 0 }, children: [
-  /* @__PURE__ */ jsxs2(Typography2.Title, { level: 5, style: { margin: 0 }, children: [
+  /* @__PURE__ */ jsxs2(Typography.Title, { level: 5, style: { margin: 0 }, children: [
     issue.key,
     " \xB7 ",
     issue.title
   ] }),
-  /* @__PURE__ */ jsxs2(Typography2.Text, { type: "secondary", children: [
+  /* @__PURE__ */ jsxs2(Typography.Text, { type: "secondary", children: [
     "via ",
     SOURCE_LABELS[issue.source],
     issue.reporter ? ` \xB7 ${issue.reporter}` : "",
     " \xB7 waiting ",
     toWaitingText(toWaitingSince(issue), Date.now())
   ] }),
-  issue.description && /* @__PURE__ */ jsx2(Typography2.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: issue.description }),
+  issue.description && /* @__PURE__ */ jsx2(Typography.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: issue.description }),
   run?.state === "done" && run.report && /* @__PURE__ */ jsxs2("div", { style: { border: "1px solid #722ed1", borderRadius: 6, padding: 8 }, children: [
-    /* @__PURE__ */ jsxs2(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: [
+    /* @__PURE__ */ jsxs2(Typography.Text, { type: "secondary", style: { fontSize: 12 }, children: [
       "triage report \xB7 ",
       run.skill,
       run.cost ? ` \xB7 ${run.cost}` : ""
     ] }),
-    /* @__PURE__ */ jsx2(Typography2.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: run.report })
+    /* @__PURE__ */ jsx2(Typography.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: run.report })
   ] }),
   /* @__PURE__ */ jsxs2(Flex2, { gap: 8, wrap: true, children: [
     /* @__PURE__ */ jsx2(Button2, { size: "small", type: "primary", disabled: !host.newTask, onClick: () => host.newTask?.(toDraftWithReport(issue, run?.state === "done" ? run.report : void 0)), children: "Start task with report" }),
     issue.url && /* @__PURE__ */ jsx2(Button2, { size: "small", href: issue.url, target: "_blank", children: "accept in Linear \u2197" })
   ] }),
-  /* @__PURE__ */ jsx2(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
+  /* @__PURE__ */ jsx2(Typography.Text, { type: "secondary", style: { fontSize: 12 }, children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
 ] });
 var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
   const [team, setTeam] = useState2(() => pickTeam(teams, readTeam(), defaultTeam));
@@ -436,7 +521,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
   const past = countPastSla(issues, now);
   return /* @__PURE__ */ jsxs2(Flex2, { vertical: true, gap: 12, children: [
     /* @__PURE__ */ jsxs2(Flex2, { gap: 8, align: "center", wrap: true, children: [
-      /* @__PURE__ */ jsxs2(Typography2.Text, { type: "secondary", code: true, children: [
+      /* @__PURE__ */ jsxs2(Typography.Text, { type: "secondary", code: true, children: [
         "linear issues --team ",
         team ?? "",
         " --state triage"
@@ -486,7 +571,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
           c.count
         ] }, c.source)),
         /* @__PURE__ */ jsx2(Select2, { size: "small", value: sort, onChange: setSort, options: [{ value: "oldest", label: "oldest first" }, { value: "newest", label: "newest first" }, { value: "priority", label: "priority" }] }),
-        /* @__PURE__ */ jsx2(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: "\u{1F512} everyone's \xB7 not only mine" })
+        /* @__PURE__ */ jsx2(Typography.Text, { type: "secondary", style: { fontSize: 12 }, children: "\u{1F512} everyone's \xB7 not only mine" })
       ] }),
       /* @__PURE__ */ jsxs2(Flex2, { gap: 12, align: "flex-start", wrap: true, children: [
         /* @__PURE__ */ jsx2(Flex2, { vertical: true, gap: 8, style: { flex: 1, minWidth: 280 }, children: visible.map((i) => /* @__PURE__ */ jsx2(Row, { issue: i, now, run: runs[i.key], selected: i.key === selected, skill, host: ctx, onSelect: () => setSelected(i.key), onRun: (s) => void run(i, s) }, i.key)) }),
@@ -496,16 +581,9 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-72e8c8/src/web.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-614983/src/web.tsx
 const __shared_react_jsx_runtime_8 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_8;
-var PRIORITIES = [
-  { value: 0, label: "No priority" },
-  { value: 1, label: "Urgent" },
-  { value: 2, label: "High" },
-  { value: 3, label: "Medium" },
-  { value: 4, label: "Low" }
-];
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
   const [status, setStatus] = useState3(null);
   const [issues, setIssues] = useState3([]);
@@ -539,12 +617,12 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
     }
   };
   if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsxs3(Typography3.Paragraph, { type: "secondary", children: [
+  if (!status.configured) return /* @__PURE__ */ jsxs3(Typography2.Paragraph, { type: "secondary", children: [
     "Linear: ",
     status.error ?? "not set up"
   ] });
   if (linked) return /* @__PURE__ */ jsxs3(Flex3, { gap: 8, align: "center", style: { marginBottom: 12 }, children: [
-    /* @__PURE__ */ jsx3(Typography3.Text, { type: "secondary", children: "Linked to Linear ticket" }),
+    /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: "Linked to Linear ticket" }),
     /* @__PURE__ */ jsx3(Tag3, { closable: true, onClose: onClear, children: linked })
   ] });
   return /* @__PURE__ */ jsxs3("div", { style: { marginBottom: 12 }, children: [
@@ -565,7 +643,7 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
       ),
       /* @__PURE__ */ jsx3(Button3, { loading: busy, disabled: !text.trim(), onClick: () => void load(text.trim()), children: "Load" })
     ] }),
-    error && /* @__PURE__ */ jsx3(Typography3.Text, { type: "secondary", children: error })
+    error && /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: error })
   ] });
 };
 var Tab = ({ ctx }) => {
@@ -574,12 +652,6 @@ var Tab = ({ ctx }) => {
   const [defaultTeam, setDefaultTeam] = useState3();
   const [reload, setReload] = useState3(0);
   const [teamsError, setTeamsError] = useState3(null);
-  const [team, setTeam] = useState3();
-  const [title, setTitle] = useState3("");
-  const [description, setDescription] = useState3("");
-  const [priority, setPriority] = useState3(0);
-  const [busy, setBusy] = useState3(false);
-  const [message, setMessage] = useState3(null);
   const [view, setView] = useState3(readView);
   const [config, setConfig] = useState3({ defaultTriageSkill: "triage-investigation", showTriage: true });
   const [mineCount, setMineCount] = useState3(null);
@@ -619,7 +691,6 @@ var Tab = ({ ctx }) => {
     }
     setTeams(t.teams);
     setDefaultTeam(t.defaultTeam);
-    setTeam((cur) => cur ?? t.defaultTeam ?? t.teams[0]?.key);
     setReload((n) => n + 1);
     ctx.api("/config").then(setConfig).catch(() => void 0);
     const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
@@ -629,62 +700,28 @@ var Tab = ({ ctx }) => {
     void refresh();
     return ctx.on("created", () => void refresh());
   }, [ctx, refresh]);
-  const create = async () => {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const { issue } = await ctx.api("/issue", { teamKey: team, title, description, priority });
-      setMessage(`Created ${issue.key}${issue.url ? ` \xB7 ${issue.url}` : ""}`);
-      setTitle("");
-      setDescription("");
-    } catch (e) {
-      setMessage(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
   if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsx3(Card2, { size: "small", title: "Linear", children: /* @__PURE__ */ jsx3(Typography3.Text, { type: "secondary", children: status.error ?? "Not set up" }) });
-  return /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
-    /* @__PURE__ */ jsx3(Card2, { size: "small", title: config.showTriage && view === "triage" ? "Triage" : `Assigned to me${status.viewer ? ` \xB7 ${status.viewer}` : ""}`, extra: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Refresh" }), children: teamsError ? /* @__PURE__ */ jsx3(Alert3, { type: "error", showIcon: true, message: teamsError, action: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Retry" }) }) : teams.length ? /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
-      config.showTriage && /* @__PURE__ */ jsx3(
-        Segmented,
-        {
-          value: view,
-          onChange: (v) => choose(v),
-          options: [
-            { value: "mine", label: `my issues${mineCount === null ? "" : ` \xB7 ${mineCount}`}` },
-            { value: "triage", label: /* @__PURE__ */ jsxs3("span", { children: [
-              "triage",
-              triageCount === null ? "" : /* @__PURE__ */ jsxs3("span", { style: { color: triageCount > 0 ? "#d48806" : void 0 }, children: [
-                " \xB7 ",
-                triageCount
-              ] })
-            ] }) }
-          ]
-        }
-      ),
-      config.showTriage && view === "triage" ? /* @__PURE__ */ jsx3(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, reloadKey: reload, onCount: setTriageCount }) : /* @__PURE__ */ jsx3(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onCount: setMineCount })
-    ] }) : /* @__PURE__ */ jsx3(Typography3.Text, { type: "secondary", children: "No teams found in this workspace." }) }),
-    /* @__PURE__ */ jsx3(
-      Collapse,
+  if (!status.configured) return /* @__PURE__ */ jsx3(Card, { size: "small", title: "Linear", children: /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: status.error ?? "Not set up" }) });
+  return /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 12, children: /* @__PURE__ */ jsx3(Card, { size: "small", variant: "borderless", style: { background: "transparent" }, styles: { header: { borderBottom: "none", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, fontWeight: 400, opacity: 0.7 } }, title: config.showTriage && view === "triage" ? "$ triage" : `$ assigned to me${status.viewer ? ` \xB7 ${status.viewer}` : ""}`, extra: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Refresh" }), children: teamsError ? /* @__PURE__ */ jsx3(Alert3, { type: "error", showIcon: true, message: teamsError, action: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Retry" }) }) : teams.length ? /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
+    config.showTriage && /* @__PURE__ */ jsx3(
+      Segmented,
       {
-        size: "small",
-        items: [{ key: "new", label: "New ticket", children: /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 8, children: [
-          /* @__PURE__ */ jsxs3(Flex3, { gap: 8, children: [
-            /* @__PURE__ */ jsx3(Select3, { style: { width: 160 }, value: team, onChange: setTeam, options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })), placeholder: "Team" }),
-            /* @__PURE__ */ jsx3(Select3, { style: { width: 140 }, value: priority, onChange: setPriority, options: PRIORITIES }),
-            /* @__PURE__ */ jsx3(Input, { value: title, onChange: (e) => setTitle(e.target.value), placeholder: "Title", onPressEnter: () => title.trim() && void create() })
-          ] }),
-          /* @__PURE__ */ jsx3(Input.TextArea, { value: description, onChange: (e) => setDescription(e.target.value), rows: 4, placeholder: "Description (markdown)" }),
-          /* @__PURE__ */ jsxs3(Flex3, { gap: 8, align: "center", children: [
-            /* @__PURE__ */ jsx3(Button3, { type: "primary", loading: busy, disabled: !title.trim(), onClick: () => void create(), children: "Create ticket" }),
-            message && /* @__PURE__ */ jsx3(Typography3.Text, { type: "secondary", children: message })
-          ] })
-        ] }) }]
+        value: view,
+        onChange: (v) => choose(v),
+        options: [
+          { value: "mine", label: `my issues${mineCount === null ? "" : ` \xB7 ${mineCount}`}` },
+          { value: "triage", label: /* @__PURE__ */ jsxs3("span", { children: [
+            "triage",
+            triageCount === null ? "" : /* @__PURE__ */ jsxs3("span", { style: { color: triageCount > 0 ? "#d48806" : void 0 }, children: [
+              " \xB7 ",
+              triageCount
+            ] })
+          ] }) }
+        ]
       }
-    )
-  ] });
+    ),
+    config.showTriage && view === "triage" ? /* @__PURE__ */ jsx3(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, reloadKey: reload, onCount: setTriageCount }) : /* @__PURE__ */ jsx3(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onCount: setMineCount })
+  ] }) : /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: "No teams found in this workspace." }) }) });
 };
 var web_default = defineWebPlugin({ Tab, NewTask });
 export {
