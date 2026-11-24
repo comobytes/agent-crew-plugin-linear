@@ -1,4 +1,4 @@
-import type { LinearIssue, LinearPr, LinearPrState, LinearState, LinearTeam } from './linear.types.js';
+import type { LinearIssue, LinearPr, LinearPrState, LinearState, LinearTeam, TriageIssue, TriageSource } from './linear.types.js';
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' ? (v as Raw) : {});
@@ -131,4 +131,31 @@ export function fromRawAttachmentToInternalPr(raw: unknown): LinearPr | null {
   if (!isPrUrl(url, str(a.sourceType))) return null;
   const state = toPrStateFromMetadata(a.metadata);
   return { url, ...(state ? { state } : {}), ...(str(a.title) ? { title: str(a.title) } : {}) };
+}
+
+const SOURCES: Record<string, TriageSource> = { sentry: 'sentry', slack: 'slack', github: 'github', githubcommit: 'github', email: 'email', intercom: 'email', zendesk: 'email' };
+
+/** The origin of an issue from its attachments' `sourceType`; issues made in Linear have none. */
+export const toSourceFromRawAttachments = (nodes: unknown): { source: TriageSource; sourceDetail?: string } => {
+  for (const n of Array.isArray(nodes) ? nodes : []) {
+    const a = obj(n);
+    const source = SOURCES[str(a.sourceType).toLowerCase()];
+    if (source) { const detail = str(a.subtitle) || str(obj(a.metadata).channelName); return { source, ...(detail ? { sourceDetail: detail } : {}) }; }
+  }
+  return { source: 'linear' };
+};
+
+/** A triage issue from a GraphQL issue node. */
+export function fromRawIssueToInternalTriageIssue(raw: unknown): TriageIssue | null {
+  const r = obj(raw);
+  const base = fromRawIssueToInternalIssue({ ...r, identifier: r.identifier, priority: { value: r.priority, name: str(r.priorityLabel) || undefined } });
+  if (!base) return null;
+  const date = (k: string) => (Number.isNaN(Date.parse(str(r[k]))) ? {} : { [k]: str(r[k]) });
+  const reporter = str(obj(r.creator).name);
+  return {
+    ...base,
+    ...toSourceFromRawAttachments(obj(r.attachments).nodes),
+    ...(reporter ? { reporter } : {}),
+    ...date('createdAt'), ...date('startedTriageAt'), ...date('slaStartedAt'), ...date('slaMediumRiskAt'), ...date('slaHighRiskAt'), ...date('slaBreachesAt'),
+  };
 }

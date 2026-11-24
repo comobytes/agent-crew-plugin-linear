@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AutoComplete, Button, Card, Flex, Tag, Typography } from 'antd';
+import { Alert, AutoComplete, Button, Card, Flex, Segmented, Tag, Typography } from 'antd';
 import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@agent-crew/plugin-sdk/web';
-import { takePendingDraft } from './board';
+import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
+import { TriageView, type TriageHost } from './TriageView';
+import { readView, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
-import type { LinearIssue, LinearStatus, LinearTeam } from './linear.types';
+import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
 
 /** Start a task from a Linear ticket: pick one of yours or paste a key / URL. */
 const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
@@ -65,13 +67,31 @@ const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
   );
 };
 
-/** The tab: the tickets assigned to you, as a board. */
+/** The tab: the tickets assigned to you, as a board, and the triage list. */
 const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
   const [status, setStatus] = useState<LinearStatus | null>(null);
   const [teams, setTeams] = useState<LinearTeam[]>([]);
   const [defaultTeam, setDefaultTeam] = useState<string | undefined>();
   const [reload, setReload] = useState(0);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const [view, setView] = useState<LinearView>(readView);
+  const [config, setConfig] = useState({ defaultTriageSkill: 'triage-investigation', showTriage: true });
+  const [mineCount, setMineCount] = useState<number | null>(null);
+  const [triageCount, setTriageCount] = useState<number | null>(null);
+
+  const choose = useCallback((v: LinearView) => { setView(v); saveView(v); }, []);
+  // `g m` my issues, `g t` triage.
+  useEffect(() => {
+    let armed = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'g') { armed = Date.now(); return; }
+      if (Date.now() - armed < 1500 && (e.key === 'm' || e.key === 't')) { choose(e.key === 'm' ? 'mine' : 'triage'); armed = 0; }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [choose]);
 
   const refresh = useCallback(async () => {
     const s = await ctx.api<LinearStatus>('/status').catch((e: Error) => ({ configured: false, error: e.message }) as LinearStatus);
@@ -88,6 +108,9 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
     setTeams(t.teams);
     setDefaultTeam(t.defaultTeam);
     setReload((n) => n + 1);
+    ctx.api<typeof config>('/config').then(setConfig).catch(() => undefined);
+    const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
+    if (first) ctx.api<TriageList>(`/triage?team=${encodeURIComponent(first)}`).then((o) => setTriageCount(o.triageEnabled ? o.issues.length : null)).catch(() => setTriageCount(null));
   }, [ctx]);
 
   useEffect(() => { void refresh(); return ctx.on('created', () => void refresh()); }, [ctx, refresh]);
@@ -96,9 +119,25 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
   if (!status.configured) return <Card size="small" title="Linear"><Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text></Card>;
   return (
     <Flex vertical gap={12}>
-      <Card size="small" variant="borderless" style={{ background: 'transparent' }} styles={{ header: { borderBottom: 'none', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 400, opacity: 0.7 } }} title={`$ assigned to me${status.viewer ? ` · ${status.viewer}` : ''}`} extra={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
+      <Card size="small" variant="borderless" style={{ background: 'transparent' }} styles={{ header: { borderBottom: 'none', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 400, opacity: 0.7 } }} title={config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status.viewer ? ` · ${status.viewer}` : ''}`} extra={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
         {teamsError ? <Alert type="error" showIcon message={teamsError} action={<Button size="small" onClick={() => void refresh()}>Retry</Button>} />
-          : teams.length ? <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} />
+          : teams.length ? (
+            <Flex vertical gap={12}>
+              {config.showTriage && (
+                <Segmented
+                  value={view}
+                  onChange={(v) => choose(v as LinearView)}
+                  options={[
+                    { value: 'mine', label: `my issues${mineCount === null ? '' : ` · ${mineCount}`}` },
+                    { value: 'triage', label: <span>triage{triageCount === null ? '' : <span style={{ color: triageCount > 0 ? '#d48806' : undefined }}> · {triageCount}</span>}</span> },
+                  ]}
+                />
+              )}
+              {config.showTriage && view === 'triage'
+                ? <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
+                : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onCount={setMineCount} />}
+            </Flex>
+          )
           : <Typography.Text type="secondary">No teams found in this workspace.</Typography.Text>}
       </Card>
     </Flex>

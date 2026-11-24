@@ -27,3 +27,22 @@ export type LinearTeam = { id: string; key: string; name: string };
 export type LinearStatus = { configured: boolean; viewer?: string; error?: string };
 
 export type LinearCreateInput = { teamKey?: string; title: string; description?: string; priority?: number };
+
+/** Where a triage issue came from, as far as Linear's attachments tell us. */
+export type TriageSource = 'sentry' | 'slack' | 'github' | 'email' | 'linear';
+
+/** An issue in a team's Triage inbox. Dates are ISO strings; SLA fields are only set when the team uses SLAs. */
+export type TriageIssue = LinearIssue & {
+  source: TriageSource;
+  /** Slack channel, email sender or similar, when Linear says */
+  sourceDetail?: string;
+  reporter?: string;
+  createdAt?: string;
+  startedTriageAt?: string;
+  slaStartedAt?: string;
+  slaMediumRiskAt?: string;
+  slaHighRiskAt?: string;
+  slaBreachesAt?: string;
+};
+
+export type TriageList = { triageEnabled: boolean; issues: TriageIssue[] };
