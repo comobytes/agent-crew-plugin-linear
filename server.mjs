@@ -7470,6 +7470,36 @@ function fromRawAttachmentToInternalPr(raw) {
   const state = toPrStateFromMetadata(a.metadata);
   return { url: url2, ...state ? { state } : {}, ...str(a.title) ? { title: str(a.title) } : {} };
 }
+var SOURCES = { sentry: "sentry", slack: "slack", github: "github", githubcommit: "github", email: "email", intercom: "email", zendesk: "email" };
+var toSourceFromRawAttachments = (nodes) => {
+  for (const n of Array.isArray(nodes) ? nodes : []) {
+    const a = obj(n);
+    const source = SOURCES[str(a.sourceType).toLowerCase()];
+    if (source) {
+      const detail = str(a.subtitle) || str(obj(a.metadata).channelName);
+      return { source, ...detail ? { sourceDetail: detail } : {} };
+    }
+  }
+  return { source: "linear" };
+};
+function fromRawIssueToInternalTriageIssue(raw) {
+  const r = obj(raw);
+  const base = fromRawIssueToInternalIssue({ ...r, identifier: r.identifier, priority: { value: r.priority, name: str(r.priorityLabel) || void 0 } });
+  if (!base) return null;
+  const date4 = (k) => Number.isNaN(Date.parse(str(r[k]))) ? {} : { [k]: str(r[k]) };
+  const reporter = str(obj(r.creator).name);
+  return {
+    ...base,
+    ...toSourceFromRawAttachments(obj(r.attachments).nodes),
+    ...reporter ? { reporter } : {},
+    ...date4("createdAt"),
+    ...date4("startedTriageAt"),
+    ...date4("slaStartedAt"),
+    ...date4("slaMediumRiskAt"),
+    ...date4("slaHighRiskAt"),
+    ...date4("slaBreachesAt")
+  };
+}
 
 // ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/node_modules/zod/v4/core/util.js
 var util_exports = {};
@@ -19162,6 +19192,17 @@ var PRS_QUERY = `query Prs($team: ID!, $states: [ID!]!, $after: String) {
     pageInfo { hasNextPage endCursor }
   }
 }`;
+var TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
+  issues(first: 50, after: $after, filter: { team: { id: { eq: $team } }, state: { type: { eq: "triage" } } }) {
+    nodes {
+      id identifier title url description priority priorityLabel createdAt startedTriageAt
+      slaStartedAt slaMediumRiskAt slaHighRiskAt slaBreachesAt
+      state { id name type } team { key } creator { name } labels(first: 10) { nodes { name } }
+      attachments(first: 5) { nodes { sourceType subtitle } }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
 function createLinearService(repo, getSettings) {
   const apiKey = () => {
     const key = String(getSettings().apiKey ?? "").trim();
@@ -19277,6 +19318,25 @@ function createLinearService(repo, getSettings) {
       }
       return out;
     },
+    /** The team's Triage inbox, everyone's issues, via GraphQL (the MCP list tool cannot filter by state type). Empty and `triageEnabled: false` when the team has no triage state. */
+    triage: async (team) => {
+      const key = apiKey();
+      const { team: t, states } = await session((s) => scope(s, team, void 0));
+      if (!states.some((st) => st.type === "triage")) return { triageEnabled: false, issues: [] };
+      const issues = [];
+      let after = null;
+      for (let page = 0; ; page++) {
+        if (page === MAX_PAGES) throw new Error("Too many issues in triage to load");
+        const data = await repo.graphql(key, TRIAGE_QUERY, { team: t.id, after });
+        for (const n of data.issues.nodes) {
+          const i = fromRawIssueToInternalTriageIssue(n);
+          if (i) issues.push({ ...i, team: i.team || t.key });
+        }
+        if (!data.issues.pageInfo.hasNextPage || !data.issues.pageInfo.endCursor) break;
+        after = data.issues.pageInfo.endCursor;
+      }
+      return { triageEnabled: true, issues };
+    },
     issue: (rawKey) => {
       const key = toKeyFromInternalInput(rawKey);
       if (!key) throw new Error("Enter a ticket key like ENG-123 or paste its URL");
@@ -19320,7 +19380,10 @@ var createLinearPlugin = (repo) => {
       }).get("/states", async (req) => ({ states: await linear.states(req.query.get("team")) })).get("/issues", async (req) => {
         const team = req.query.get("team");
         return { issues: team !== null ? await linear.board(team, req.query.get("states")) : await linear.mine() };
-      }).get("/prs", async (req) => ({ prs: await linear.prs(req.query.get("team"), req.query.get("states")) })).get("/issue", async (req) => ({ issue: await linear.issue(req.query.get("key")) })).post("/issue", async (req) => {
+      }).get("/prs", async (req) => ({ prs: await linear.prs(req.query.get("team"), req.query.get("states")) })).get("/triage", async (req) => linear.triage(req.query.get("team"))).get("/config", () => ({
+        defaultTriageSkill: String(ctx.settings.get().defaultTriageSkill ?? "").trim() || "triage-investigation",
+        showTriage: ctx.settings.get().showTriage !== false && String(ctx.settings.get().showTriage) !== "false"
+      })).get("/issue", async (req) => ({ issue: await linear.issue(req.query.get("key")) })).post("/issue", async (req) => {
         const issue2 = await linear.create({
           teamKey: req.body.teamKey,
           title: req.body.title,

@@ -30,7 +30,7 @@ const setup = (opts: Partial<Parameters<typeof fakeRepo>[0]> = {}, settings: Rec
 
 test('registers the board routes next to the existing ones', () => {
   const { routes } = setup();
-  assert.deepEqual(Object.keys(routes).sort(), ['GET /issue', 'GET /issues', 'GET /prs', 'GET /states', 'GET /status', 'GET /teams', 'POST /issue']);
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /config', 'GET /issue', 'GET /issues', 'GET /prs', 'GET /states', 'GET /status', 'GET /teams', 'GET /triage', 'POST /issue']);
 });
 
 test('/teams reports the default team setting', async () => {
@@ -196,6 +196,46 @@ test('PR links need a path boundary; self-hosted GitHub works through sourceType
     ] } }] } }),
   });
   assert.deepEqual(await call('GET /prs', 'team=AGE&states=s-todo'), { prs: { 'AGE-1': [{ url: 'https://git.corp.example/o/r/pull/7' }] } });
+});
+
+const gqlNode = (n: number, extra: Record<string, unknown> = {}) => ({
+  id: `u${n}`, identifier: `AGE-${n}`, title: `Triage ${n}`, url: `https://linear.app/x/issue/AGE-${n}`, priority: 2, priorityLabel: 'High',
+  createdAt: '2026-11-20T10:00:00Z', startedTriageAt: '2026-11-21T10:00:00Z', slaBreachesAt: '2026-11-23T10:00:00Z',
+  state: { id: 's-triage', name: 'Triage', type: 'triage' }, team: { key: 'AGE' }, creator: { name: 'Ana' },
+  labels: { nodes: [{ name: 'bug' }] }, attachments: { nodes: [{ sourceType: 'slack', subtitle: '#support' }] }, ...extra,
+});
+
+test('/triage lists everyone\'s triage issues with source, reporter and SLA fields, paginated', async () => {
+  const { call, gqlCalls, calls } = setup({
+    graphql: (_k, _q, v) => (v.after ? { issues: { nodes: [gqlNode(2, { attachments: { nodes: [] } })], pageInfo: { hasNextPage: false } } } : { issues: { nodes: [gqlNode(1)], pageInfo: { hasNextPage: true, endCursor: 'g1' } } }),
+  });
+  const out = (await call('GET /triage', 'team=AGE')) as { triageEnabled: boolean; issues: Record<string, unknown>[] };
+  assert.equal(out.triageEnabled, true);
+  assert.deepEqual(out.issues.map((i) => [i.key, i.source, i.reporter, i.priority]), [['AGE-1', 'slack', 'Ana', 'High'], ['AGE-2', 'linear', 'Ana', 'High']]);
+  assert.equal(out.issues[0]!.sourceDetail, '#support');
+  assert.equal(out.issues[0]!.startedTriageAt, '2026-11-21T10:00:00Z');
+  assert.equal(out.issues[0]!.slaBreachesAt, '2026-11-23T10:00:00Z');
+  assert.equal(gqlCalls.length, 2);
+  assert.ok(gqlCalls.every((c) => c.key === KEY && c.variables.team === 't1'));
+  assert.equal(calls.filter((c) => c.name === 'list_issues').length, 0);
+});
+
+test('/triage reports triageEnabled false when the team has no triage state, without querying issues', async () => {
+  const { call, gqlCalls } = setup({
+    answer: (n, a) => (n === 'list_issue_statuses' ? { statuses: statuses.filter((s) => s.type !== 'triage') } : answer(n, a)),
+  });
+  assert.deepEqual(await call('GET /triage', 'team=AGE'), { triageEnabled: false, issues: [] });
+  assert.equal(gqlCalls.length, 0);
+});
+
+test('/triage needs a team and an API key', async () => {
+  await assert.rejects(setup().call('GET /triage'), /Choose a team/);
+  await assert.rejects(setup({}, {}).call('GET /triage', 'team=AGE'), /API key/);
+});
+
+test('/config defaults the triage skill and shows the view', async () => {
+  assert.deepEqual(await setup().call('GET /config'), { defaultTriageSkill: 'triage-investigation', showTriage: true });
+  assert.deepEqual(await setup({}, { apiKey: KEY, defaultTriageSkill: 'product-loop', showTriage: 'false' }).call('GET /config'), { defaultTriageSkill: 'product-loop', showTriage: false });
 });
 
 test('plugin.json declares the MCP sign-in with the API key setting', async () => {

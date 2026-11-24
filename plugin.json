@@ -11,6 +11,8 @@
   ],
   "settings": [
     { "key": "apiKey", "label": "Linear API key", "type": "secret", "description": "Personal API key: Linear → Settings → Account → Security & access → Personal API keys." },
-    { "key": "defaultTeam", "label": "Default team key", "type": "string", "description": "Optional, e.g. ENG. Team used when creating a ticket without choosing one." }
+    { "key": "defaultTeam", "label": "Default team key", "type": "string", "description": "Optional, e.g. ENG. Team used when creating a ticket without choosing one." },
+    { "key": "defaultTriageSkill", "label": "Default triage skill", "type": "string", "description": "Skill the triage view runs on an issue. Default: triage-investigation.", "default": "triage-investigation" },
+    { "key": "showTriage", "label": "Show the triage view", "type": "boolean", "description": "Untick to hide the my issues / triage switch.", "default": true }
   ]
 }

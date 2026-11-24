@@ -24,6 +24,11 @@ export const createLinearPlugin = (repo: LinearRepository) => {
         return { issues: team !== null ? await linear.board(team, req.query.get('states')) : await linear.mine() };
       })
       .get('/prs', async (req) => ({ prs: await linear.prs(req.query.get('team'), req.query.get('states')) }))
+      .get('/triage', async (req) => linear.triage(req.query.get('team')))
+      .get('/config', () => ({
+        defaultTriageSkill: String(ctx.settings.get().defaultTriageSkill ?? '').trim() || 'triage-investigation',
+        showTriage: ctx.settings.get().showTriage !== false && String(ctx.settings.get().showTriage) !== 'false',
+      }))
       .get('/issue', async (req) => ({ issue: await linear.issue(req.query.get('key')) }))
       .post('/issue', async (req) => {
         const issue = await linear.create({
