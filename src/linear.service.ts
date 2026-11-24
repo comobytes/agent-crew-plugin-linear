@@ -1,9 +1,9 @@
 import {
-  fromRawAttachmentToInternalPr, fromRawIssueToInternalIssue, fromRawListToInternalIssues, fromRawListToInternalStates, fromRawListToInternalTeams,
+  fromRawAttachmentToInternalPr, fromRawIssueToInternalIssue, fromRawIssueToInternalTriageIssue, fromRawListToInternalIssues, fromRawListToInternalStates, fromRawListToInternalTeams,
   fromTextToInternalJson, toArrayFromInternalJson, toDefaultStateIds, toKeyFromInternalInput, toPageFromInternalJson, toPriorityFromInternalInput,
 } from './linear.mappers.js';
 import type { LinearRepository, LinearSession } from './linear.repository.js';
-import type { LinearCreateInput, LinearIssue, LinearPr, LinearState, LinearStatus, LinearTeam } from './linear.types.js';
+import type { LinearCreateInput, LinearIssue, LinearPr, LinearState, LinearStatus, LinearTeam, TriageList } from './linear.types.js';
 
 const NO_KEY = 'Set your Linear API key in Settings → Plugins → Linear.';
 
@@ -20,6 +20,18 @@ const TOOLS = {
 const PRS_QUERY = `query Prs($team: ID!, $states: [ID!]!, $after: String) {
   issues(first: 50, after: $after, filter: { assignee: { isMe: { eq: true } }, team: { id: { eq: $team } }, state: { id: { in: $states } } }) {
     nodes { identifier attachments(first: 10) { nodes { url title sourceType metadata } } }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+const TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
+  issues(first: 50, after: $after, filter: { team: { id: { eq: $team } }, state: { type: { eq: "triage" } } }) {
+    nodes {
+      id identifier title url description priority priorityLabel createdAt startedTriageAt
+      slaStartedAt slaMediumRiskAt slaHighRiskAt slaBreachesAt
+      state { id name type } team { key } creator { name } labels(first: 10) { nodes { name } }
+      attachments(first: 5) { nodes { sourceType subtitle } }
+    }
     pageInfo { hasNextPage endCursor }
   }
 }`;
@@ -143,6 +155,24 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
         after = data.issues.pageInfo.endCursor;
       }
       return out;
+    },
+
+    /** The team's Triage inbox, everyone's issues, via GraphQL (the MCP list tool cannot filter by state type). Empty and `triageEnabled: false` when the team has no triage state. */
+    triage: async (team: unknown): Promise<TriageList> => {
+      const key = apiKey();
+      const { team: t, states } = await session((s) => scope(s, team, undefined));
+      if (!states.some((st) => st.type === 'triage')) return { triageEnabled: false, issues: [] };
+      type Page = { issues: { nodes: unknown[]; pageInfo: { hasNextPage: boolean; endCursor?: string | null } } };
+      const issues: TriageList['issues'] = [];
+      let after: string | null = null;
+      for (let page = 0; ; page++) {
+        if (page === MAX_PAGES) throw new Error('Too many issues in triage to load');
+        const data: Page = await repo.graphql<Page>(key, TRIAGE_QUERY, { team: t.id, after });
+        for (const n of data.issues.nodes) { const i = fromRawIssueToInternalTriageIssue(n); if (i) issues.push({ ...i, team: i.team || t.key }); }
+        if (!data.issues.pageInfo.hasNextPage || !data.issues.pageInfo.endCursor) break;
+        after = data.issues.pageInfo.endCursor;
+      }
+      return { triageEnabled: true, issues };
     },
 
     issue: (rawKey: unknown): Promise<LinearIssue> => {
