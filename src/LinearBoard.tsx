@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Empty, Flex, Select, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@agent-crew/plugin-sdk/web';
 import { groupIssuesByState, pickTeam, readTeam, saveTeam, setPendingDraft, toDraftFromInternalIssue, toPrText } from './board';
 import { createBoardLoader, type BoardState } from './boardLoader';
@@ -10,24 +10,62 @@ type CtxWithNewTask = WebPluginContext & { newTask?: (draft: NewTaskDraft) => vo
 
 const PR_COLORS: Record<string, string> = { open: 'green', draft: 'default', merged: 'purple', closed: 'red' };
 
+/** Terminal look of the board; scoped under .lb so it cannot leak into the host. */
+const CSS = `
+.lb{--lb-bg:#0b100e;--lb-card:#0e1512;--lb-line:#1d2925;--lb-fg:#e6efe9;--lb-dim:#7d8c85;--lb-accent:#3dff8f;--lb-warn:#f5a524;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
+.lb *{font-family:inherit}
+.lb-prompt{color:var(--lb-dim);font-size:12px}
+.lb-prompt b{color:var(--lb-fg);font-weight:400}
+.lb-title{font-size:30px;font-weight:700;margin:0;line-height:1.1}
+.lb-title i{color:var(--lb-accent);font-style:normal}
+.lb-bar{border:1px solid var(--lb-line);border-radius:8px;padding:10px 14px;background:var(--lb-card)}
+.lb-chip{cursor:pointer;user-select:none;border:1px solid var(--lb-line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--lb-dim);background:transparent;display:inline-flex;gap:6px;align-items:center}
+.lb-chip.on{border-color:#1f5a3c;color:var(--lb-fg);background:#0f2219}
+.lb-chip:hover{border-color:var(--lb-accent)}
+.lb-chip em{font-style:normal;font-size:11px;opacity:.7}
+.lb-col{border:1px solid var(--lb-line);border-radius:10px;padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
+.lb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.lb-col-h small{color:var(--lb-dim);font-size:10px;letter-spacing:.08em;font-weight:400}
+.lb-card{border:1px solid var(--lb-line);border-radius:8px;padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
+.lb-card:hover{border-color:#2b4a3b}
+.lb-key{color:var(--lb-dim);font-size:11px}
+.lb-key a{color:var(--lb-dim)}
+.lb-key a:hover{color:var(--lb-accent)}
+.lb-issue-title{font-size:13px;font-weight:700;line-height:1.35}
+.lb-label{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:4px;color:#c9a6ff;background:#1e1530;border:1px solid #3a2a5c}
+.lb-start{align-self:flex-end;font-size:12px;padding:3px 12px;border-radius:5px;border:1px solid var(--lb-accent);color:var(--lb-accent);background:transparent;cursor:pointer}
+.lb-start:hover{background:#0f2a1c}
+.lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
+.lb-btn:hover{border-color:var(--lb-accent)}
+.lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+`;
+
+const COLUMN_TAG: Record<string, string> = { triage: 'TRIAGE', backlog: 'BACKLOG', unstarted: 'UNSTARTED', started: 'STARTED', completed: 'COMPLETED', canceled: 'CANCELED' };
+const STATE_DOT: Record<string, string> = { triage: '#7d8c85', backlog: '#7d8c85', unstarted: '#e6efe9', started: '#f5a524', completed: '#3dff8f', canceled: '#7d8c85' };
+
 const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs: LinearPr[]; prsFailed: boolean; onStart: (i: LinearIssue) => void }) => (
-  <Card size="small" style={{ width: '100%' }}>
-    <Flex vertical gap={6}>
-      <Flex gap={8} align="center" wrap>
-        {issue.url ? <a href={issue.url} target="_blank" rel="noreferrer"><b>{issue.key}</b></a> : <b>{issue.key}</b>}
-        <Typography.Text type="secondary">{issue.priority}</Typography.Text>
-      </Flex>
-      <Typography.Text>{issue.title}</Typography.Text>
-      {!!issue.labels?.length && <Flex gap={4} wrap>{issue.labels.map((l) => <Tag key={l} style={{ margin: 0 }}>{l}</Tag>)}</Flex>}
-      {prs.map((pr) => (
-        <a key={pr.url} href={pr.url} target="_blank" rel="noreferrer">
-          <Tag color={pr.state ? PR_COLORS[pr.state] : undefined} style={{ cursor: 'pointer' }}>{toPrText(pr)}</Tag>
-        </a>
-      ))}
-      {prsFailed && <Typography.Text type="secondary" style={{ fontSize: 12 }}>PR links unavailable</Typography.Text>}
-      <Button size="small" type="primary" onClick={() => onStart(issue)}>Start task</Button>
+  <div className="lb-card">
+    <Flex gap={8} align="center" justify="space-between">
+      <span className="lb-key">
+        {issue.url ? <a href={issue.url} target="_blank" rel="noreferrer">{issue.key}</a> : issue.key}
+        {issue.priority ? ` · ${issue.priority}` : ''}
+      </span>
+      {issue.url && <a className="lb-key" href={issue.url} target="_blank" rel="noreferrer" aria-label={`Open ${issue.key} in Linear`}>↗</a>}
     </Flex>
-  </Card>
+    <div className="lb-issue-title">{issue.title}</div>
+    {!!issue.labels?.length && <Flex gap={4} wrap>{issue.labels.map((l) => <span key={l} className="lb-label">{l}</span>)}</Flex>}
+    {(prs.length > 0 || prsFailed) && (
+      <Flex gap={6} wrap align="center">
+        {prs.map((pr) => (
+          <a key={pr.url} href={pr.url} target="_blank" rel="noreferrer">
+            <Tag color={pr.state ? PR_COLORS[pr.state] : undefined} style={{ cursor: 'pointer', margin: 0 }}>{toPrText(pr)}</Tag>
+          </a>
+        ))}
+        {prsFailed && <span className="lb-key">PR links unavailable</span>}
+      </Flex>
+    )}
+    <div className="lb-sep"><button type="button" className="lb-start" onClick={() => onStart(issue)}>▷ start task</button></div>
+  </div>
 );
 
 /** My issues in one team, by workflow state, with PR links and a Start task button. */
@@ -56,45 +94,72 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey }: { ctx: WebPl
 
   const { team, states, selected, issues, prs, prsFailed, error } = board;
   const columns = groupIssuesByState(issues ?? [], states);
+  const teamName = teams.find((t) => t.key === team)?.name;
+  const count = issues?.length;
   return (
-    <Flex vertical gap={12}>
-      <Flex gap={8} align="center" wrap>
-        <Select
-          style={{ width: 220 }}
-          value={team}
-          onChange={(k: string) => { saveTeam(k); void loader.selectTeam(k); }}
-          options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
-          placeholder="Team"
-        />
-        <Button size="small" onClick={() => void loader.refresh()}>Refresh</Button>
+    <div className="lb">
+      <style>{CSS}</style>
+      <Flex vertical gap={16}>
+        <div>
+          <div className="lb-prompt">$ <b>linear issues --assignee me{team ? ` --team ${team}` : ''}</b></div>
+          <Flex gap={12} align="baseline" wrap style={{ marginTop: 6 }}>
+            <h2 className="lb-title">Linear<i>.</i></h2>
+            <span className="lb-prompt" style={{ fontSize: 13 }}>my issues{count !== undefined ? ` · ${count} issues · ${columns.length} states` : ''}</span>
+          </Flex>
+        </div>
+        <Flex gap={8} align="center" wrap justify="flex-end">
+          <Select
+            style={{ width: 220 }}
+            value={team}
+            onChange={(k: string) => { saveTeam(k); void loader.selectTeam(k); }}
+            options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
+            placeholder="Team"
+            aria-label={teamName ? `Team ${teamName}` : 'Team'}
+          />
+          <button type="button" className="lb-btn" onClick={() => void loader.refresh()}>↻ refresh</button>
+        </Flex>
+        {!!states.length && (
+          <Flex className="lb-bar" gap={8} wrap align="center">
+            <span className="lb-prompt">state</span>
+            {states.map((s) => {
+              const on = !!selected?.includes(s.id);
+              const n = columns.find((c) => c.id === s.id)?.issues.length;
+              return (
+                <span
+                  key={s.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={on}
+                  className={`lb-chip${on ? ' on' : ''}`}
+                  onClick={() => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id]))}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+                >
+                  <span style={{ color: STATE_DOT[s.type] ?? '#7d8c85' }}>●</span>{s.name}{on && n !== undefined && <em>{n}</em>}
+                </span>
+              );
+            })}
+          </Flex>
+        )}
+        {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
+        {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={() => void loader.refresh()}>Retry</Button>} />}
+        {!error && issues === null && <Skeleton active />}
+        {!error && issues?.length === 0 && <Empty description="No issues assigned to you in these states" />}
+        {!error && !!columns.length && (
+          <Flex gap={14} align="flex-start" style={{ overflowX: 'auto', paddingBottom: 8 }}>
+            {columns.map((c) => (
+              <div key={c.id} className="lb-col">
+                <Flex vertical gap={10}>
+                  <div className="lb-col-h">
+                    <span><span style={{ color: STATE_DOT[c.type] ?? '#7d8c85' }}>●</span> {c.title} <span className="lb-key">{c.issues.length}</span></span>
+                    <small>{COLUMN_TAG[c.type] ?? ''}</small>
+                  </div>
+                  {c.issues.map((i) => <IssueCard key={i.key} issue={i} prs={prs[i.key] ?? []} prsFailed={prsFailed} onStart={start} />)}
+                </Flex>
+              </div>
+            ))}
+          </Flex>
+        )}
       </Flex>
-      {!!states.length && (
-        <Flex gap={6} wrap>
-          {states.map((s) => (
-            <Tag.CheckableTag
-              key={s.id}
-              checked={!!selected?.includes(s.id)}
-              onChange={(on) => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [s.id] : []))}
-            >
-              {s.name}
-            </Tag.CheckableTag>
-          ))}
-        </Flex>
-      )}
-      {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
-      {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={() => void loader.refresh()}>Retry</Button>} />}
-      {!error && issues === null && <Skeleton active />}
-      {!error && issues?.length === 0 && <Empty description="No issues assigned to you in these states" />}
-      {!error && !!columns.length && (
-        <Flex gap={12} align="flex-start" style={{ overflowX: 'auto', paddingBottom: 8 }}>
-          {columns.map((c) => (
-            <Flex key={c.id} vertical gap={8} style={{ minWidth: 260, flex: '0 0 260px' }}>
-              <Typography.Text strong>{c.title} · {c.issues.length}</Typography.Text>
-              {c.issues.map((i) => <IssueCard key={i.key} issue={i} prs={prs[i.key] ?? []} prsFailed={prsFailed} onStart={start} />)}
-            </Flex>
-          ))}
-        </Flex>
-      )}
-    </Flex>
+    </div>
   );
 };
