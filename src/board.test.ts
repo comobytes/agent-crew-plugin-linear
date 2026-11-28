@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupIssuesByState, PENDING_DRAFT_TTL_MS, pickTeam, setPendingDraft, takePendingDraft, toDraftFromInternalIssue, toPrText } from './board.js';
+import { groupIssuesByState, hasSortValues, sortIssues, PENDING_DRAFT_TTL_MS, pickTeam, setPendingDraft, takePendingDraft, toDraftFromInternalIssue, toPrText } from './board.js';
 import { isPrUrl, toDefaultStateIds, toPrStateFromMetadata } from './linear.mappers.js';
 import type { LinearIssue } from './linear.types.js';
 
@@ -70,4 +70,16 @@ test('a pending draft expires after 10 minutes', () => {
   setPendingDraft(d, 1_000);
   assert.equal(takePendingDraft(1_000 + PENDING_DRAFT_TTL_MS + 1), null);
   assert.equal(takePendingDraft(1_000), null); // and it is gone either way
+});
+
+test('a column sorts by priority (level, then Linear order inside it), by manual order, or stays as loaded', () => {
+  const card = (key: string, priorityValue: number, prioritySortOrder: number, sortOrder: number): LinearIssue => ({ ...i(key, 'started', ''), priorityValue, prioritySortOrder, sortOrder });
+  const list = [card('none', 0, -9, 1), card('low', 4, -8, 2), card('high-b', 2, 5, -3), card('urgent', 1, 7, 4), card('high-a', 2, -1, 3), i('unknown', 'started', '')];
+  const keys = (sort: 'priority' | 'manual' | 'updated') => sortIssues(list, sort).map((x) => x.key);
+  assert.deepEqual(keys('priority'), ['urgent', 'high-a', 'high-b', 'low', 'none', 'unknown']);
+  assert.deepEqual(keys('manual'), ['high-b', 'none', 'low', 'high-a', 'urgent', 'unknown']);
+  assert.deepEqual(keys('updated'), list.map((x) => x.key));
+  assert.equal(list[0]!.key, 'none'); // the input is not reordered
+  assert.equal(hasSortValues(list.slice(0, 5)), true);
+  assert.equal(hasSortValues(list), false);
 });
