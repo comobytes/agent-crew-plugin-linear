@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@agent-crew/plugin-sdk/web';
-import { groupIssuesByState, pickTeam, readTeam, saveTeam, setPendingDraft, toDraftFromInternalIssue, toPrText } from './board';
+import {
+  groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
+} from './board';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
 
@@ -72,6 +74,7 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs
 export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { ctx: WebPluginContext; defaultTeam?: string; teams: LinearTeam[]; reloadKey: number; onCount?: (n: number | null) => void }) => {
   const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
   const [notice, setNotice] = useState<string | null>(null);
+  const [sort, setSort] = useState(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard), [ctx]);
   const firstReload = useRef(reloadKey);
 
@@ -94,7 +97,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
 
   const { team, states, selected, issues, prs, prsFailed, error } = board;
   useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return (
@@ -118,6 +121,15 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
             aria-label={teamName ? `Team ${teamName}` : 'Team'}
           />
           <button type="button" className="lb-btn" onClick={() => void loader.refresh()}>↻ refresh</button>
+        </Flex>
+        <Flex gap={8} align="center" wrap justify="flex-end" role="group" aria-label="Sort cards">
+          {sort !== 'updated' && !hasSortValues(issues ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
+          <span className="lb-prompt">sort</span>
+          {SORTS.map((s) => (
+            <button key={s} type="button" aria-pressed={sort === s} className={`lb-chip${sort === s ? ' on' : ''}`} onClick={() => { saveSort(s); setSort(s); }}>
+              {s === 'updated' ? 'last updated' : s}
+            </button>
+          ))}
         </Flex>
         {!!states.length && (
           <Flex className="lb-bar" gap={8} wrap align="center">

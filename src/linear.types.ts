@@ -12,6 +12,11 @@ export type LinearIssue = {
   statusType?: string;
   stateId?: string;
   labels?: string[];
+  /** Linear's sort values, set on board issues when GraphQL answers. Lower sort orders come first. */
+  priorityValue?: number;
+  sortOrder?: number;
+  /** Position among issues of the same priority */
+  prioritySortOrder?: number;
 };
 
 /** One workflow state of a team. `type` is Linear's state type. */

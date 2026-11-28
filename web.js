@@ -1,29 +1,32 @@
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/web.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback: useCallback2, useEffect: useEffect3, useState: useState3 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert3, AutoComplete, Button: Button3, Card, Flex: Flex3, Segmented, Tag: Tag3, Typography: Typography2 } = __shared_antd_1;
 
-// plugin-sdk/web.ts
+// node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/linear.mappers.ts
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/linear.mappers.ts
 var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 
 ${i.description}` : ""}${i.url ? `
 
 Ticket: ${i.url}` : ""}`;
+var STATE_TYPE_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+var toStateTypeRank = (type) => {
+  const i = STATE_TYPE_ORDER.indexOf(type);
+  return i < 0 ? STATE_TYPE_ORDER.length : i;
+};
+var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
+  const at = (s) => positions.get(s.id) ?? Number.MAX_VALUE;
+  return [...states].sort((a, b) => toStateTypeRank(a.type) - toStateTypeRank(b.type) || at(a) - at(b));
+};
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/board.ts
-var COLUMN_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/board.ts
 function groupIssuesByState(issues, states) {
-  const rank = (type) => {
-    const i = COLUMN_ORDER.indexOf(type);
-    return i < 0 ? COLUMN_ORDER.length : i;
-  };
-  const ordered = states.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.type) - rank(b.s.type) || a.i - b.i).map((x) => x.s);
-  const columns = ordered.flatMap((s) => {
+  const columns = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
     return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
@@ -31,6 +34,30 @@ function groupIssuesByState(issues, states) {
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
   return rest.length ? [...columns, { id: "other", type: "other", title: "Other", issues: rest }] : columns;
 }
+var SORTS = ["priority", "manual", "updated"];
+var hasSortValues = (issues) => issues.every((i) => i.sortOrder !== void 0);
+var priorityRank = (i) => i.priorityValue === void 0 ? 6 : i.priorityValue || 5;
+var ascending = (a = Number.MAX_VALUE, b = Number.MAX_VALUE) => a === b ? 0 : a < b ? -1 : 1;
+function sortIssues(issues, sort) {
+  if (sort === "updated") return [...issues];
+  if (sort === "manual") return [...issues].sort((a, b) => ascending(a.sortOrder, b.sortOrder));
+  return [...issues].sort((a, b) => priorityRank(a) - priorityRank(b) || ascending(a.prioritySortOrder, b.prioritySortOrder));
+}
+var SORT_KEY = "linear.board.sort";
+var readSort = () => {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORTS.find((s) => s === v) ?? "priority";
+  } catch {
+    return "priority";
+  }
+};
+var saveSort = (v) => {
+  try {
+    localStorage.setItem(SORT_KEY, v);
+  } catch {
+  }
+};
 var toDraftFromInternalIssue = (i) => ({
   title: `${i.key}: ${i.title}`,
   problem: toProblemFromInternalIssue(i),
@@ -67,13 +94,13 @@ var saveTeam = (key) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/LinearBoard.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/LinearBoard.tsx
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert, Button, Empty, Flex, Select, Skeleton, Tag } = __shared_antd_3;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/boardLoader.ts
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/boardLoader.ts
 var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null };
 function createBoardLoader(api, onChange) {
   let state = EMPTY;
@@ -141,7 +168,7 @@ function createBoardLoader(api, onChange) {
   };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/LinearBoard.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/LinearBoard.tsx
 const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_4;
 var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
@@ -194,6 +221,7 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs("di
 var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
   const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
   const [notice, setNotice] = useState(null);
+  const [sort, setSort] = useState(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard), [ctx]);
   const firstReload = useRef(reloadKey);
   useEffect(() => {
@@ -218,7 +246,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
   useEffect(() => {
     onCount?.(issues ? issues.length : null);
   }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
@@ -259,6 +287,14 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
           }
         ),
         /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: () => void loader.refresh(), children: "\u21BB refresh" })
+      ] }),
+      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", role: "group", "aria-label": "Sort cards", children: [
+        sort !== "updated" && !hasSortValues(issues ?? []) && /* @__PURE__ */ jsx("span", { className: "lb-prompt", style: { color: "var(--lb-warn)" }, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
+        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "sort" }),
+        SORTS.map((s) => /* @__PURE__ */ jsx("button", { type: "button", "aria-pressed": sort === s, className: `lb-chip${sort === s ? " on" : ""}`, onClick: () => {
+          saveSort(s);
+          setSort(s);
+        }, children: s === "updated" ? "last updated" : s }, s))
       ] }),
       !!states.length && /* @__PURE__ */ jsxs(Flex, { className: "lb-bar", gap: 8, wrap: true, align: "center", children: [
         /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "state" }),
@@ -310,13 +346,13 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/TriageView.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/TriageView.tsx
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState2 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography } = __shared_antd_6;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/triage.ts
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/triage.ts
 var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
 var ms = (iso) => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -373,7 +409,7 @@ var saveView = (v) => {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/TriageView.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/TriageView.tsx
 const __shared_react_jsx_runtime_7 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_7;
 var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
@@ -581,7 +617,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-linear-20261124-d5c1e7/src/web.tsx
+// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261128-39cd51/src/web.tsx
 const __shared_react_jsx_runtime_8 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_8;
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
