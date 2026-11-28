@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AutoComplete, Button, Card, Flex, Segmented, Tag, Typography } from 'antd';
-import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
-import { TriageView, type TriageHost } from './TriageView';
+import { TriageView } from './TriageView';
 import { readView, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
 import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
@@ -75,7 +75,7 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
   const [reload, setReload] = useState(0);
   const [teamsError, setTeamsError] = useState<string | null>(null);
   const [view, setView] = useState<LinearView>(readView);
-  const [config, setConfig] = useState({ defaultTriageSkill: 'triage-investigation', showTriage: true });
+  const [config, setConfig] = useState({ defaultTriageSkill: 'triage-investigation', triageRepoPath: '', showTriage: true });
   const [mineCount, setMineCount] = useState<number | null>(null);
   const [triageCount, setTriageCount] = useState<number | null>(null);
 
@@ -134,7 +134,7 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
                 />
               )}
               {config.showTriage && view === 'triage'
-                ? <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
+                ? <TriageView ctx={ctx} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} repoPath={config.triageRepoPath} reloadKey={reload} onCount={setTriageCount} />
                 : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onCount={setMineCount} />}
             </Flex>
           )

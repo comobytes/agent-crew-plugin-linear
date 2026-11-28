@@ -1,6 +1,5 @@
-import type { NewTaskDraft } from '@agent-crew/plugin-sdk/web';
+import type { StartTaskOptions } from '@comobytes/agent-crew-sdk/web';
 import type { LinearIssue, TriageIssue, TriageSource } from './linear.types.js';
-import { toProblemFromInternalIssue } from './linear.mappers.js';
 
 export type TriageSort = 'oldest' | 'newest' | 'priority';
 export type SlaLevel = 'none' | 'ok' | 'near' | 'breached';
@@ -48,14 +47,11 @@ export function toVisibleTriage(issues: TriageIssue[], source: TriageSource | nu
 
 export const countPastSla = (issues: TriageIssue[], now: number): number => issues.filter((i) => toSlaLevel(i, now) === 'breached').length;
 
-/** The argument a triage skill receives: the issue key. */
-export const toSkillArg = (i: LinearIssue): string => i.key;
-
-/** A task for the issue, with the triage report (if any) added to the problem text. */
-export const toDraftWithReport = (i: LinearIssue, report?: string): NewTaskDraft => ({
-  title: `${i.key}: ${i.title}`,
-  problem: `${toProblemFromInternalIssue(i)}${report?.trim() ? `\n\nTriage report:\n${report.trim()}` : ''}`,
-  link: { label: i.key, url: i.url },
+/** How ⚡ triage starts: one agent running the skill, in the triage repository when one is set. */
+export const toTriageOptions = (skill: string, repoPath: string): StartTaskOptions => ({
+  mode: 'interactive',
+  skill,
+  ...(repoPath ? { repos: [{ path: repoPath, primary: true }] } : {}),
 });
 
 const VIEW_KEY = 'linear.view';

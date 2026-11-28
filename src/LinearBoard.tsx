@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
-import type { NewTaskDraft, WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { groupIssuesByState, pickTeam, readTeam, saveTeam, setPendingDraft, toDraftFromInternalIssue, toPrText } from './board';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
-
-/** Hosts that can open New Task from a tab offer `ctx.newTask`; older ones do not. */
-type CtxWithNewTask = WebPluginContext & { newTask?: (draft: NewTaskDraft) => void };
 
 const PR_COLORS: Record<string, string> = { open: 'green', draft: 'default', merged: 'purple', closed: 'red' };
 
@@ -86,8 +83,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
 
   const start = (issue: LinearIssue) => {
     const draft = toDraftFromInternalIssue(issue);
-    const open = (ctx as CtxWithNewTask).newTask;
-    if (open) { open(draft); return; }
+    if (ctx.newTask) { ctx.newTask(draft); return; }
     setPendingDraft(draft);
     setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
   };

@@ -1,4 +1,4 @@
-import { definePlugin } from '@agent-crew/plugin-sdk';
+import { definePlugin } from '@comobytes/agent-crew-sdk';
 import { toTextFromInternalIssue } from './linear.mappers.js';
 import { linearRepository, type LinearRepository } from './linear.repository.js';
 import { createLinearService } from './linear.service.js';
@@ -27,6 +27,7 @@ export const createLinearPlugin = (repo: LinearRepository) => {
       .get('/triage', async (req) => linear.triage(req.query.get('team')))
       .get('/config', () => ({
         defaultTriageSkill: String(ctx.settings.get().defaultTriageSkill ?? '').trim() || 'triage-investigation',
+        triageRepoPath: String(ctx.settings.get().triageRepoPath ?? '').trim(),
         showTriage: ctx.settings.get().showTriage !== false && String(ctx.settings.get().showTriage) !== 'false',
       }))
       .get('/issue', async (req) => ({ issue: await linear.issue(req.query.get('key')) }))

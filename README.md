@@ -7,8 +7,9 @@ Connects Agent Crew to [Linear](https://linear.app) through Linear's MCP server 
 - **Start a task from a ticket.** Pick one of your assigned issues, or paste a key (`ENG-123`) or URL. The ticket becomes the task's problem statement and stays linked.
 - **Linear tab: board of my issues.** Pick a team (remembered; defaults to `defaultTeam`) and workflow states (loaded from Linear; default: all except completed, canceled and duplicate). Only issues assigned to the API key's user are shown, in columns by state type with key, title, priority, labels and a link. **Start task** on a card opens New Task prefilled and linked. Cards show a link to their GitHub PR / GitLab MR (with its state when Linear provides it). New tickets are created from a collapsed section below the board.
   - Start task calls `ctx.newTask(draft)` when the host offers it. On older hosts it keeps the draft and fills it in the next time the New Task dialog is opened on the Linear source.
-- **Linear tab: triage view.** A **my issues / triage** switch (remembered; `g m` / `g t`) sits under the title. Triage lists the selected team's Triage inbox, everyone's issues, oldest first (or newest / priority), with source chips (Sentry, Slack, GitHub, email, created in Linear), waiting time and Linear's SLA colours (amber near, red past). **⚡ triage** runs the default triage skill with the issue key; the row then shows the run and, when done, a summary. **triage all untriaged** skips issues with a report or a run. **Start task with report** opens New Task linked to the issue with the report in the problem. Read-only: accept, decline and assign in Linear. A team without a triage state shows "Triage is off".
-  - Running a skill and reading runs need the optional host capabilities `ctx.runSkill(skill, arg, { link })` and `ctx.runsFor(label)`. Without them, **triage** opens New Task with `/<skill> KEY` and rows show no run state.
+- **Linear tab: triage view.** A **my issues / triage** switch (remembered; `g m` / `g t`) sits under the title. Triage lists the selected team's Triage inbox, everyone's issues, oldest first (or newest / priority), with source chips (Sentry, Slack, GitHub, email, created in Linear), waiting time and Linear's SLA colours (amber near, red past). **⚡ triage** starts an interactive session with the default triage skill and the ticket (key, title, description, link). **Start task** opens New Task linked to the issue. Read-only: accept, decline and assign in Linear. A team without a triage state shows "Triage is off".
+  - It uses `ctx.startTask`, which starts right away and returns no result: follow the session in Agent Crew. With the **Triage repository** setting it runs there, in a new git worktree (a skill from that repository must be committed in its `.claude/skills`); without it, in an empty folder. A ticket over the app's 24,000 character limit is refused with its message.
+  - The ticket text starts without your review, and triage tickets can hold text from outside people (Slack, email, Sentry). On hosts without `ctx.startTask`, **⚡ triage** opens New Task with `/<skill> KEY` and the ticket instead.
   - Linear's triage suggestions (label, assignee, duplicate) are not shown: the API does not expose them to this plugin.
 - **Agent tools.** Agents can call:
   - `get_issue`: read a ticket's title, status, description and link.
@@ -20,6 +21,7 @@ Connects Agent Crew to [Linear](https://linear.app) through Linear's MCP server 
 |---------|-------------|
 | `apiKey` | Personal API key. Linear → Settings → Account → Security & access → Personal API keys. Validated when saved. |
 | `defaultTriageSkill` | Skill the triage view runs (default `triage-investigation`). |
+| `triageRepoPath` | Optional absolute path of the repository **⚡ triage** runs in. Empty: it starts in an empty folder. |
 | `showTriage` | Show the my issues / triage switch (default on). |
 | `defaultTeam` | Optional team key (e.g. `ENG`) used when creating a ticket without choosing a team, and as the board's first team. |
 
@@ -43,4 +45,7 @@ PR links use Linear's GraphQL API (`api.linear.app/graphql`) because the MCP too
 
 ## Development
 
-`npm test` (node test runner via tsx) and `npm run typecheck`. Lint and bundling run from the host repo: `npm run plugin:build -- <path to this folder>`.
+Written in TypeScript against [`@comobytes/agent-crew-sdk`](https://www.npmjs.com/package/@comobytes/agent-crew-sdk). After `npm install`:
+
+- `npm run build` (or `npm run watch`) bundles `src/server.ts` into `server.mjs` and `src/web.tsx` into `web.js`. Commit both: **Install from Git** uses the built files.
+- `npm test` (node test runner via tsx) and `npm run typecheck`.

@@ -234,8 +234,8 @@ test('/triage needs a team and an API key', async () => {
 });
 
 test('/config defaults the triage skill and shows the view', async () => {
-  assert.deepEqual(await setup().call('GET /config'), { defaultTriageSkill: 'triage-investigation', showTriage: true });
-  assert.deepEqual(await setup({}, { apiKey: KEY, defaultTriageSkill: 'product-loop', showTriage: 'false' }).call('GET /config'), { defaultTriageSkill: 'product-loop', showTriage: false });
+  assert.deepEqual(await setup().call('GET /config'), { defaultTriageSkill: 'triage-investigation', triageRepoPath: '', showTriage: true });
+  assert.deepEqual(await setup({}, { apiKey: KEY, defaultTriageSkill: 'product-loop', triageRepoPath: ' /repos/app ', showTriage: 'false' }).call('GET /config'), { defaultTriageSkill: 'product-loop', triageRepoPath: '/repos/app', showTriage: false });
 });
 
 test('plugin.json declares the MCP sign-in with the API key setting', async () => {
