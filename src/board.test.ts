@@ -16,6 +16,12 @@ test('one column per state, ordered by state type then the team order; unknown i
   assert.deepEqual(cols.map((c) => [c.title, c.issues.length]), [['Triage', 1], ['In Progress', 1], ['In Review', 1], ['Done', 1], ['Other', 2]]);
 });
 
+test('a selected state keeps its column when it has no issues', () => {
+  const states = [{ id: 'todo', name: 'Todo', type: 'unstarted' }, { id: 'prog', name: 'In Progress', type: 'started' }, { id: 'done', name: 'Done', type: 'completed' }];
+  const cols = groupIssuesByState([{ ...i('A-1', undefined, ''), stateId: 'prog' }], states, ['todo', 'prog']);
+  assert.deepEqual(cols.map((c) => [c.title, c.issues.length]), [['Todo', 0], ['In Progress', 1]]);
+});
+
 test('the default state selection leaves out completed, canceled and duplicate', () => {
   const ids = toDefaultStateIds([
     { id: '1', name: 'Triage', type: 'triage' }, { id: '2', name: 'Done', type: 'completed' },

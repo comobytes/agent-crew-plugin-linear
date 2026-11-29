@@ -148,7 +148,8 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   // Without teams there is no team to reload yet, so ask for the teams again.
   const retry = () => { if (team) void loader.refresh(); else onRetryTeams(); };
   useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
-  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
+  // No columns until the issues are in, so loading and errors do not look like empty states.
+  const columns = issues ? groupIssuesByState(sortIssues(issues, sort), states, selected ?? []) : [];
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return (
@@ -208,7 +209,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
         {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={retry}>Retry</Button>} />}
         {!error && issues === null && <LoadingColumns team={team ?? readTeam() ?? defaultTeam} onRetry={retry} />}
-        {!error && issues?.length === 0 && <Empty description="No issues assigned to you in these states" />}
+        {!error && issues?.length === 0 && !columns.length && <Empty description="No issues assigned to you in these states" />}
         {!!columns.length && (
           <Flex gap={14} align="flex-start" style={{ overflowX: 'auto', paddingBottom: 8 }}>
             {columns.map((c) => (

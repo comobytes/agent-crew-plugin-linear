@@ -4,11 +4,11 @@ import type { LinearIssue, LinearPr, LinearState } from './linear.types.js';
 
 export type BoardColumn = { id: string; type: string; title: string; issues: LinearIssue[] };
 
-/** One column per workflow state that has issues, ordered by state type, then as `states` came in (Linear's order). */
-export function groupIssuesByState(issues: LinearIssue[], states: LinearState[]): BoardColumn[] {
+/** One column per workflow state that is selected or has issues, ordered by state type, then as `states` came in (Linear's order). */
+export function groupIssuesByState(issues: LinearIssue[], states: LinearState[], selected: string[] = []): BoardColumn[] {
   const columns: BoardColumn[] = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
-    return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
+    return list.length || selected.includes(s.id) ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
   const known = new Set(states.map((s) => s.id));
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
