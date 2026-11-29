@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
+import { PageHeader } from './PageHeader';
 import { TriageView } from './TriageView';
 import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
@@ -28,17 +29,6 @@ const ViewSwitch = styled(Segmented<LinearView>)`
 
 const TriageCount = styled.span<{ $waiting: boolean }>`
   color: ${({ $waiting }) => ($waiting ? 'var(--ac-warn)' : 'inherit')};
-`;
-
-const TabCard = styled(Card)`
-  && { background: transparent; }
-  && > .linear-tab-head {
-    border-bottom: none;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    font-weight: 400;
-    opacity: 0.7;
-  }
 `;
 
 /** Start a task from a Linear ticket: pick one of yours or paste a key / URL. */
@@ -195,17 +185,26 @@ const Tab = ({ ctx }: TabProps) => {
     void refresh();
   };
 
+  const header = (
+    <PageHeader
+      command="agent-crew --plugin --linear"
+      title="Linear"
+      description={`Your tickets and the triage queue, each one click from a task${status?.viewer ? ` · ${status.viewer}` : ''}`}
+    />
+  );
   // An unreachable Linear leaves the cached board up; the board shows its own error.
   if (status && !status.configured && !teams.length) return (
-    <Card
-      size="small"
-      title="Linear"
+    <Flex
+      vertical
+      gap={12}
     >
-      <Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text>
-    </Card>
+      {header}
+      <Card size="small">
+        <Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text>
+      </Card>
+    </Flex>
   );
 
-  const title = config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status?.viewer ? ` · ${status.viewer}` : ''}`;
   const refreshButton = (
     <Button
       size="small"
@@ -283,15 +282,16 @@ const Tab = ({ ctx }: TabProps) => {
       vertical
       gap={12}
     >
-      <TabCard
-        size="small"
-        variant="borderless"
-        classNames={{ header: 'linear-tab-head' }}
-        title={title}
-        extra={refreshButton}
+      <Flex
+        gap={12}
+        align="flex-end"
+        justify="space-between"
+        wrap
       >
-        {toBody()}
-      </TabCard>
+        {header}
+        {refreshButton}
+      </Flex>
+      {toBody()}
     </Flex>
   );
 };
