@@ -31,23 +31,10 @@ const Board = styled.div`
 const Prompt = styled.span<{ $warn?: boolean }>`
   color: ${({ $warn }) => ($warn ? 'var(--ac-warn)' : 'var(--ac-muted)')};
   font-size: 12px;
-  & b { color: var(--ac-text); font-weight: 400; }
 `;
 
 const Subtitle = styled(Prompt)`
   font-size: 13px;
-`;
-
-const TitleRow = styled(Flex)`
-  margin-top: 6px;
-`;
-
-const Title = styled.h2`
-  font-size: 30px;
-  font-weight: 700;
-  margin: 0;
-  line-height: 1.1;
-  & i { color: var(--ac-primary); font-style: normal; }
 `;
 
 const TeamSelect = styled(Select<string>)`
@@ -313,17 +300,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         vertical
         gap={16}
       >
-        <div>
-          <Prompt as="div">$ <b>linear issues --assignee me{team ? ` --team ${team}` : ''}</b></Prompt>
-          <TitleRow
-            gap={12}
-            align="baseline"
-            wrap
-          >
-            <Title>Linear<i>.</i></Title>
-            <Subtitle>my issues{count !== undefined ? ` · ${count} issues · ${columns.length} states` : ''}</Subtitle>
-          </TitleRow>
-        </div>
+        <Subtitle>my issues{count !== undefined ? ` · ${count} issues · ${columns.length} states` : ''}</Subtitle>
         <Flex
           gap={8}
           align="center"

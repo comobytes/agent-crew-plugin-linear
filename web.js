@@ -9,7 +9,7 @@ var defineWebPlugin = (definition) => definition;
 
 // src/web.tsx
 const __shared_styled_components_2 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled6 = __shared_styled_components_2.default ?? __shared_styled_components_2;
+const styled7 = __shared_styled_components_2.default ?? __shared_styled_components_2;
 
 // src/boardCache.ts
 var PREFIX = "linear.cache.";
@@ -401,20 +401,9 @@ var Board = styled3.div`
 var Prompt = styled3.span`
   color: ${({ $warn }) => $warn ? "var(--ac-warn)" : "var(--ac-muted)"};
   font-size: 12px;
-  & b { color: var(--ac-text); font-weight: 400; }
 `;
 var Subtitle = styled3(Prompt)`
   font-size: 13px;
-`;
-var TitleRow = styled3(Flex)`
-  margin-top: 6px;
-`;
-var Title = styled3.h2`
-  font-size: 30px;
-  font-weight: 700;
-  margin: 0;
-  line-height: 1.1;
-  & i { color: var(--ac-primary); font-style: normal; }
 `;
 var TeamSelect = styled3(Select)`
   && { width: 220px; }
@@ -675,32 +664,9 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
       vertical: true,
       gap: 16,
       children: [
-        /* @__PURE__ */ jsxs2("div", { children: [
-          /* @__PURE__ */ jsxs2(Prompt, { as: "div", children: [
-            "$ ",
-            /* @__PURE__ */ jsxs2("b", { children: [
-              "linear issues --assignee me",
-              team ? ` --team ${team}` : ""
-            ] })
-          ] }),
-          /* @__PURE__ */ jsxs2(
-            TitleRow,
-            {
-              gap: 12,
-              align: "baseline",
-              wrap: true,
-              children: [
-                /* @__PURE__ */ jsxs2(Title, { children: [
-                  "Linear",
-                  /* @__PURE__ */ jsx3("i", { children: "." })
-                ] }),
-                /* @__PURE__ */ jsxs2(Subtitle, { children: [
-                  "my issues",
-                  count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
-                ] })
-              ]
-            }
-          )
+        /* @__PURE__ */ jsxs2(Subtitle, { children: [
+          "my issues",
+          count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
         ] }),
         /* @__PURE__ */ jsxs2(
           Flex,
@@ -858,20 +824,55 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
   ) });
 };
 
+// src/PageHeader.tsx
+const __shared_styled_components_12 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled4 = __shared_styled_components_12.default ?? __shared_styled_components_12;
+const __shared_react_jsx_runtime_13 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx4, jsxs: jsxs3 } = __shared_react_jsx_runtime_13;
+var Prompt2 = styled4.div`
+  font-size: 12px;
+  color: var(--ac-muted);
+  & > span { color: var(--ac-text); }
+`;
+var H1 = styled4.h1`
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: var(--ac-text);
+  & > span { color: var(--ac-primary); }
+`;
+var Description = styled4.p`
+  margin: 4px 0 0;
+  color: var(--ac-text2);
+`;
+var PageHeader = ({ command, title, description }) => /* @__PURE__ */ jsxs3("div", { children: [
+  /* @__PURE__ */ jsxs3(Prompt2, { children: [
+    "$ ",
+    /* @__PURE__ */ jsx4("span", { children: command })
+  ] }),
+  /* @__PURE__ */ jsxs3(H1, { children: [
+    title,
+    /* @__PURE__ */ jsx4("span", { children: "." })
+  ] }),
+  /* @__PURE__ */ jsx4(Description, { children: description })
+] });
+
 // src/TriageView.tsx
-const __shared_react_12 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState3 } = __shared_react_12;
-const __shared_antd_13 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, Button: Button4, Dropdown, Empty: Empty2, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography: Typography2 } = __shared_antd_13;
-const __shared_styled_components_14 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled5 = __shared_styled_components_14.default ?? __shared_styled_components_14;
+const __shared_react_14 = globalThis.__AGENT_CREW__.shared["react"];
+const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState3 } = __shared_react_14;
+const __shared_antd_15 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert3, Button: Button4, Dropdown, Empty: Empty2, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography: Typography2 } = __shared_antd_15;
+const __shared_styled_components_16 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled6 = __shared_styled_components_16.default ?? __shared_styled_components_16;
 
 // src/IconButton.tsx
-const __shared_antd_15 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Button: Button2 } = __shared_antd_15;
-const __shared_react_jsx_runtime_16 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx4 } = __shared_react_jsx_runtime_16;
-var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx4(
+const __shared_antd_17 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button: Button2 } = __shared_antd_17;
+const __shared_react_jsx_runtime_18 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx5 } = __shared_react_jsx_runtime_18;
+var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx5(
   Button2,
   {
     ...rest,
@@ -882,27 +883,27 @@ var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx4(
 );
 
 // src/TriageOff.tsx
-const __shared_react_17 = globalThis.__AGENT_CREW__.shared["react"];
-const { useState: useState2 } = __shared_react_17;
-const __shared_antd_18 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button3, Flex: Flex2, Typography } = __shared_antd_18;
-const __shared_styled_components_19 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled4 = __shared_styled_components_19.default ?? __shared_styled_components_19;
-const __shared_react_jsx_runtime_20 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx5, jsxs: jsxs3 } = __shared_react_jsx_runtime_20;
-var Panel = styled4(Flex2)`
+const __shared_react_19 = globalThis.__AGENT_CREW__.shared["react"];
+const { useState: useState2 } = __shared_react_19;
+const __shared_antd_20 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert2, Button: Button3, Flex: Flex2, Typography } = __shared_antd_20;
+const __shared_styled_components_21 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled5 = __shared_styled_components_21.default ?? __shared_styled_components_21;
+const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx6, jsxs: jsxs4 } = __shared_react_jsx_runtime_22;
+var Panel = styled5(Flex2)`
   padding: 32px 16px;
   text-align: center;
   border: 1px dashed var(--ac-lineStrong);
   border-radius: var(--ac-radius-card, 8px);
 `;
-var Heading = styled4(Typography.Title)`
+var Heading = styled5(Typography.Title)`
   && { margin: 0; }
 `;
-var Explanation = styled4(Typography.Text)`
+var Explanation = styled5(Typography.Text)`
   && { max-width: 420px; }
 `;
-var Icon = () => /* @__PURE__ */ jsxs3(
+var Icon = () => /* @__PURE__ */ jsxs4(
   "svg",
   {
     width: "28",
@@ -915,7 +916,7 @@ var Icon = () => /* @__PURE__ */ jsxs3(
     strokeLinejoin: "round",
     "aria-hidden": "true",
     children: [
-      /* @__PURE__ */ jsx5(
+      /* @__PURE__ */ jsx6(
         "circle",
         {
           cx: "12",
@@ -923,7 +924,7 @@ var Icon = () => /* @__PURE__ */ jsxs3(
           r: "10"
         }
       ),
-      /* @__PURE__ */ jsx5("path", { d: "M6 12h3l2-4 2 8 2-4h3" })
+      /* @__PURE__ */ jsx6("path", { d: "M6 12h3l2-4 2 8 2-4h3" })
     ]
   }
 );
@@ -940,27 +941,27 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
       setSaving(false);
     }
   };
-  return /* @__PURE__ */ jsxs3(
+  return /* @__PURE__ */ jsxs4(
     Panel,
     {
       vertical: true,
       gap: 12,
       align: "center",
       children: [
-        /* @__PURE__ */ jsx5(Icon, {}),
-        /* @__PURE__ */ jsxs3(Heading, { level: 5, children: [
+        /* @__PURE__ */ jsx6(Icon, {}),
+        /* @__PURE__ */ jsxs4(Heading, { level: 5, children: [
           "Triage is off for ",
           teamName
         ] }),
-        /* @__PURE__ */ jsx5(Explanation, { type: "secondary", children: "Turn it on in Linear (team settings \u2192 Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them." }),
-        /* @__PURE__ */ jsxs3(
+        /* @__PURE__ */ jsx6(Explanation, { type: "secondary", children: "Turn it on in Linear (team settings \u2192 Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them." }),
+        /* @__PURE__ */ jsxs4(
           Flex2,
           {
             gap: 8,
             wrap: true,
             justify: "center",
             children: [
-              settingsUrl && /* @__PURE__ */ jsx5(
+              settingsUrl && /* @__PURE__ */ jsx6(
                 Button3,
                 {
                   href: settingsUrl,
@@ -969,7 +970,7 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
                   children: "open team settings \u2197"
                 }
               ),
-              /* @__PURE__ */ jsx5(
+              /* @__PURE__ */ jsx6(
                 Button3,
                 {
                   loading: saving,
@@ -980,7 +981,7 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
             ]
           }
         ),
-        error && /* @__PURE__ */ jsx5(
+        error && /* @__PURE__ */ jsx6(
           Alert2,
           {
             type: "error",
@@ -994,51 +995,51 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
 };
 
 // src/TriageView.tsx
-const __shared_react_jsx_runtime_21 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: Fragment2, jsx: jsx6, jsxs: jsxs4 } = __shared_react_jsx_runtime_21;
+const __shared_react_jsx_runtime_23 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: Fragment2, jsx: jsx7, jsxs: jsxs5 } = __shared_react_jsx_runtime_23;
 var SLA_COLOR = { none: void 0, ok: void 0, near: "var(--ac-warn)", breached: "var(--ac-bad)" };
-var RowBox = styled5(Flex3)`
+var RowBox = styled6(Flex3)`
   padding: 8px;
   cursor: pointer;
   border: 1px solid var(--ac-line);
   border-radius: var(--ac-radius-card, 8px);
   background: ${({ $selected }) => $selected ? "rgba(128,128,128,.12)" : "transparent"};
 `;
-var RowText = styled5(Flex3)`
+var RowText = styled6(Flex3)`
   flex: 1;
   min-width: 0;
 `;
-var SmallText = styled5(Typography2.Text)`
+var SmallText = styled6(Typography2.Text)`
   && { font-size: 12px; }
 `;
-var Waiting = styled5.span`
+var Waiting = styled6.span`
   color: ${({ $level }) => SLA_COLOR[$level] ?? "inherit"};
   font-size: 12px;
 `;
-var SmallLink = styled5.a`
+var SmallLink = styled6.a`
   font-size: 12px;
 `;
-var DetailBox = styled5(Flex3)`
+var DetailBox = styled6(Flex3)`
   flex: 0 0 340px;
   min-width: 0;
 `;
-var DetailTitle = styled5(Typography2.Title)`
+var DetailTitle = styled6(Typography2.Title)`
   && { margin: 0; }
 `;
-var Description = styled5(Typography2.Paragraph)`
+var Description2 = styled6(Typography2.Paragraph)`
   && { white-space: pre-wrap; margin: 0; }
 `;
-var TeamSelect2 = styled5(Select2)`
+var TeamSelect2 = styled6(Select2)`
   && { width: 220px; }
 `;
-var List = styled5(Flex3)`
+var List = styled6(Flex3)`
   flex: 1;
   min-width: 280px;
 `;
 var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
-  return /* @__PURE__ */ jsxs4(
+  return /* @__PURE__ */ jsxs5(
     RowBox,
     {
       gap: 12,
@@ -1046,26 +1047,26 @@ var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
       onClick: onSelect,
       $selected: selected,
       children: [
-        /* @__PURE__ */ jsxs4(
+        /* @__PURE__ */ jsxs5(
           RowText,
           {
             vertical: true,
             gap: 2,
             children: [
-              /* @__PURE__ */ jsxs4(
+              /* @__PURE__ */ jsxs5(
                 Flex3,
                 {
                   gap: 8,
                   wrap: true,
                   align: "center",
                   children: [
-                    /* @__PURE__ */ jsx6(Typography2.Text, { type: "secondary", children: issue.priority }),
-                    /* @__PURE__ */ jsx6("b", { children: issue.key }),
-                    /* @__PURE__ */ jsx6("span", { children: issue.title })
+                    /* @__PURE__ */ jsx7(Typography2.Text, { type: "secondary", children: issue.priority }),
+                    /* @__PURE__ */ jsx7("b", { children: issue.key }),
+                    /* @__PURE__ */ jsx7("span", { children: issue.title })
                   ]
                 }
               ),
-              /* @__PURE__ */ jsxs4(SmallText, { type: "secondary", children: [
+              /* @__PURE__ */ jsxs5(SmallText, { type: "secondary", children: [
                 "via ",
                 SOURCE_LABELS[issue.source],
                 issue.sourceDetail ? ` \xB7 ${issue.sourceDetail}` : "",
@@ -1074,7 +1075,7 @@ var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
             ]
           }
         ),
-        /* @__PURE__ */ jsxs4(
+        /* @__PURE__ */ jsxs5(
           Flex3,
           {
             vertical: true,
@@ -1082,12 +1083,12 @@ var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
             align: "flex-end",
             onClick: (e) => e.stopPropagation(),
             children: [
-              /* @__PURE__ */ jsxs4(Waiting, { $level: level, children: [
+              /* @__PURE__ */ jsxs5(Waiting, { $level: level, children: [
                 level === "breached" ? "\u2691 " : "",
                 waiting
               ] }),
-              /* @__PURE__ */ jsxs4(Space.Compact, { children: [
-                /* @__PURE__ */ jsx6(
+              /* @__PURE__ */ jsxs5(Space.Compact, { children: [
+                /* @__PURE__ */ jsx7(
                   Button4,
                   {
                     size: "small",
@@ -1095,23 +1096,23 @@ var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
                     children: "\u26A1 triage"
                   }
                 ),
-                /* @__PURE__ */ jsx6(
+                /* @__PURE__ */ jsx7(
                   Dropdown,
                   {
                     trigger: ["click"],
                     menu: { items: [{ key: "task", label: "start a task instead" }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) },
-                    children: /* @__PURE__ */ jsx6(
+                    children: /* @__PURE__ */ jsx7(
                       IconButton,
                       {
                         size: 24,
                         label: `More actions for ${issue.key}`,
-                        icon: /* @__PURE__ */ jsx6("span", { "aria-hidden": "true", children: "\u25BE" })
+                        icon: /* @__PURE__ */ jsx7("span", { "aria-hidden": "true", children: "\u25BE" })
                       }
                     )
                   }
                 )
               ] }),
-              issue.url && /* @__PURE__ */ jsx6(
+              issue.url && /* @__PURE__ */ jsx7(
                 SmallLink,
                 {
                   href: issue.url,
@@ -1127,32 +1128,32 @@ var Row2 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
     }
   );
 };
-var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
+var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs5(
   DetailBox,
   {
     vertical: true,
     gap: 8,
     children: [
-      /* @__PURE__ */ jsxs4(DetailTitle, { level: 5, children: [
+      /* @__PURE__ */ jsxs5(DetailTitle, { level: 5, children: [
         issue.key,
         " \xB7 ",
         issue.title
       ] }),
-      /* @__PURE__ */ jsxs4(Typography2.Text, { type: "secondary", children: [
+      /* @__PURE__ */ jsxs5(Typography2.Text, { type: "secondary", children: [
         "via ",
         SOURCE_LABELS[issue.source],
         issue.reporter ? ` \xB7 ${issue.reporter}` : "",
         " \xB7 waiting ",
         toWaitingText(toWaitingSince(issue), Date.now())
       ] }),
-      issue.description && /* @__PURE__ */ jsx6(Description, { children: issue.description }),
-      /* @__PURE__ */ jsxs4(
+      issue.description && /* @__PURE__ */ jsx7(Description2, { children: issue.description }),
+      /* @__PURE__ */ jsxs5(
         Flex3,
         {
           gap: 8,
           wrap: true,
           children: [
-            /* @__PURE__ */ jsx6(
+            /* @__PURE__ */ jsx7(
               Button4,
               {
                 size: "small",
@@ -1162,7 +1163,7 @@ var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
                 children: "Start task"
               }
             ),
-            issue.url && /* @__PURE__ */ jsx6(
+            issue.url && /* @__PURE__ */ jsx7(
               Button4,
               {
                 size: "small",
@@ -1174,7 +1175,7 @@ var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
           ]
         }
       ),
-      /* @__PURE__ */ jsx6(SmallText, { type: "secondary", children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
+      /* @__PURE__ */ jsx7(SmallText, { type: "secondary", children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
     ]
   }
 );
@@ -1220,20 +1221,20 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
     setSource(null);
     setSelected(null);
   };
-  return /* @__PURE__ */ jsxs4(
+  return /* @__PURE__ */ jsxs5(
     Flex3,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsxs4(
+        /* @__PURE__ */ jsxs5(
           Flex3,
           {
             gap: 8,
             align: "center",
             wrap: true,
             children: [
-              /* @__PURE__ */ jsxs4(
+              /* @__PURE__ */ jsxs5(
                 Typography2.Text,
                 {
                   type: "secondary",
@@ -1245,7 +1246,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                   ]
                 }
               ),
-              /* @__PURE__ */ jsx6(
+              /* @__PURE__ */ jsx7(
                 TeamSelect2,
                 {
                   value: team,
@@ -1253,7 +1254,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                   options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` }))
                 }
               ),
-              /* @__PURE__ */ jsx6(
+              /* @__PURE__ */ jsx7(
                 Button4,
                 {
                   size: "small",
@@ -1264,7 +1265,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             ]
           }
         ),
-        notice && /* @__PURE__ */ jsx6(
+        notice && /* @__PURE__ */ jsx7(
           Alert3,
           {
             type: "info",
@@ -1274,13 +1275,13 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             onClose: () => setNotice(null)
           }
         ),
-        error && /* @__PURE__ */ jsx6(
+        error && /* @__PURE__ */ jsx7(
           Alert3,
           {
             type: "error",
             showIcon: true,
             message: error,
-            action: /* @__PURE__ */ jsx6(
+            action: /* @__PURE__ */ jsx7(
               Button4,
               {
                 size: "small",
@@ -1290,8 +1291,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             )
           }
         ),
-        !error && !data && /* @__PURE__ */ jsx6(Skeleton2, { active: true }),
-        data && !data.triageEnabled && /* @__PURE__ */ jsx6(
+        !error && !data && /* @__PURE__ */ jsx7(Skeleton2, { active: true }),
+        data && !data.triageEnabled && /* @__PURE__ */ jsx7(
           TriageOff,
           {
             teamName: teams.find((t) => t.key === team)?.name ?? team ?? "",
@@ -1299,8 +1300,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             onHide
           }
         ),
-        data?.triageEnabled && (issues.length === 0 ? /* @__PURE__ */ jsx6(Empty2, { description: "Nothing waiting in triage" }) : /* @__PURE__ */ jsxs4(Fragment2, { children: [
-          /* @__PURE__ */ jsx6(
+        data?.triageEnabled && (issues.length === 0 ? /* @__PURE__ */ jsx7(Empty2, { description: "Nothing waiting in triage" }) : /* @__PURE__ */ jsxs5(Fragment2, { children: [
+          /* @__PURE__ */ jsx7(
             Alert3,
             {
               type: "warning",
@@ -1309,14 +1310,14 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
               description: "Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
             }
           ),
-          /* @__PURE__ */ jsxs4(
+          /* @__PURE__ */ jsxs5(
             Flex3,
             {
               gap: 6,
               wrap: true,
               align: "center",
               children: [
-                /* @__PURE__ */ jsx6(
+                /* @__PURE__ */ jsx7(
                   FilterPills,
                   {
                     label: "Show sources",
@@ -1326,7 +1327,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsx6(
+                /* @__PURE__ */ jsx7(
                   Select2,
                   {
                     size: "small",
@@ -1335,23 +1336,23 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     options: [{ value: "oldest", label: "oldest first" }, { value: "newest", label: "newest first" }, { value: "priority", label: "priority" }]
                   }
                 ),
-                /* @__PURE__ */ jsx6(SmallText, { type: "secondary", children: "\u{1F512} everyone's \xB7 not only mine" })
+                /* @__PURE__ */ jsx7(SmallText, { type: "secondary", children: "\u{1F512} everyone's \xB7 not only mine" })
               ]
             }
           ),
-          /* @__PURE__ */ jsxs4(
+          /* @__PURE__ */ jsxs5(
             Flex3,
             {
               gap: 12,
               align: "flex-start",
               wrap: true,
               children: [
-                /* @__PURE__ */ jsx6(
+                /* @__PURE__ */ jsx7(
                   List,
                   {
                     vertical: true,
                     gap: 8,
-                    children: visible.map((i) => /* @__PURE__ */ jsx6(
+                    children: visible.map((i) => /* @__PURE__ */ jsx7(
                       Row2,
                       {
                         issue: i,
@@ -1365,7 +1366,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     ))
                   }
                 ),
-                current && /* @__PURE__ */ jsx6(
+                current && /* @__PURE__ */ jsx7(
                   Detail,
                   {
                     issue: current,
@@ -1382,32 +1383,22 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
 };
 
 // src/web.tsx
-const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx7, jsxs: jsxs5 } = __shared_react_jsx_runtime_22;
-var LinkedRow = styled6(Flex4)`
+const __shared_react_jsx_runtime_24 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx8, jsxs: jsxs6 } = __shared_react_jsx_runtime_24;
+var LinkedRow = styled7(Flex4)`
   margin-bottom: 12px;
 `;
-var Picker = styled6.div`
+var Picker = styled7.div`
   margin-bottom: 12px;
 `;
-var TicketInput = styled6(AutoComplete)`
+var TicketInput = styled7(AutoComplete)`
   && { flex: 1; }
 `;
-var ViewSwitch = styled6(Segmented2)`
+var ViewSwitch = styled7(Segmented2)`
   && { align-self: flex-start; }
 `;
-var TriageCount = styled6.span`
+var TriageCount = styled7.span`
   color: ${({ $waiting }) => $waiting ? "var(--ac-warn)" : "inherit"};
-`;
-var TabCard = styled6(Card2)`
-  && { background: transparent; }
-  && > .linear-tab-head {
-    border-bottom: none;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    font-weight: 400;
-    opacity: 0.7;
-  }
 `;
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
   const [status, setStatus] = useState4(null);
@@ -1442,18 +1433,18 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
     }
   };
   if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsxs5(Typography3.Paragraph, { type: "secondary", children: [
+  if (!status.configured) return /* @__PURE__ */ jsxs6(Typography3.Paragraph, { type: "secondary", children: [
     "Linear: ",
     status.error ?? "not set up"
   ] });
-  if (linked) return /* @__PURE__ */ jsxs5(
+  if (linked) return /* @__PURE__ */ jsxs6(
     LinkedRow,
     {
       gap: 8,
       align: "center",
       children: [
-        /* @__PURE__ */ jsx7(Typography3.Text, { type: "secondary", children: "Linked to Linear ticket" }),
-        /* @__PURE__ */ jsx7(
+        /* @__PURE__ */ jsx8(Typography3.Text, { type: "secondary", children: "Linked to Linear ticket" }),
+        /* @__PURE__ */ jsx8(
           Tag,
           {
             closable: true,
@@ -1464,9 +1455,9 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
       ]
     }
   );
-  return /* @__PURE__ */ jsxs5(Picker, { children: [
-    /* @__PURE__ */ jsxs5(Flex4, { gap: 8, children: [
-      /* @__PURE__ */ jsx7(
+  return /* @__PURE__ */ jsxs6(Picker, { children: [
+    /* @__PURE__ */ jsxs6(Flex4, { gap: 8, children: [
+      /* @__PURE__ */ jsx8(
         TicketInput,
         {
           value: text,
@@ -1479,7 +1470,7 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
           popupMatchSelectWidth: true
         }
       ),
-      /* @__PURE__ */ jsx7(
+      /* @__PURE__ */ jsx8(
         Button5,
         {
           loading: busy,
@@ -1489,7 +1480,7 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
         }
       )
     ] }),
-    error && /* @__PURE__ */ jsx7(Typography3.Text, { type: "secondary", children: error })
+    error && /* @__PURE__ */ jsx8(Typography3.Text, { type: "secondary", children: error })
   ] });
 };
 var Tab = ({ ctx }) => {
@@ -1580,16 +1571,26 @@ var Tab = ({ ctx }) => {
     setTeamsError(null);
     void refresh();
   };
-  if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsx7(
-    Card2,
+  const header = /* @__PURE__ */ jsx8(
+    PageHeader,
     {
-      size: "small",
+      command: "agent-crew --plugin --linear",
       title: "Linear",
-      children: /* @__PURE__ */ jsx7(Typography3.Text, { type: "secondary", children: status.error ?? "Not set up" })
+      description: `Your tickets and the triage queue, each one click from a task${status?.viewer ? ` \xB7 ${status.viewer}` : ""}`
     }
   );
-  const title = config.showTriage && view === "triage" ? "$ triage" : `$ assigned to me${status?.viewer ? ` \xB7 ${status.viewer}` : ""}`;
-  const refreshButton = /* @__PURE__ */ jsx7(
+  if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsxs6(
+    Flex4,
+    {
+      vertical: true,
+      gap: 12,
+      children: [
+        header,
+        /* @__PURE__ */ jsx8(Card2, { size: "small", children: /* @__PURE__ */ jsx8(Typography3.Text, { type: "secondary", children: status.error ?? "Not set up" }) })
+      ]
+    }
+  );
+  const refreshButton = /* @__PURE__ */ jsx8(
     Button5,
     {
       size: "small",
@@ -1597,7 +1598,7 @@ var Tab = ({ ctx }) => {
       children: "Refresh"
     }
   );
-  const retryButton = /* @__PURE__ */ jsx7(
+  const retryButton = /* @__PURE__ */ jsx8(
     Button5,
     {
       size: "small",
@@ -1606,15 +1607,15 @@ var Tab = ({ ctx }) => {
     }
   );
   const myLabel = `my issues${mineCount === null ? "" : ` \xB7 ${mineCount}`}`;
-  const triageLabel = /* @__PURE__ */ jsxs5("span", { children: [
+  const triageLabel = /* @__PURE__ */ jsxs6("span", { children: [
     "triage",
-    triageCount === null ? "" : /* @__PURE__ */ jsxs5(TriageCount, { $waiting: triageCount > 0, children: [
+    triageCount === null ? "" : /* @__PURE__ */ jsxs6(TriageCount, { $waiting: triageCount > 0, children: [
       " \xB7 ",
       triageCount
     ] })
   ] });
   const toView = () => {
-    if (!config.showTriage || view !== "triage") return /* @__PURE__ */ jsx7(
+    if (!config.showTriage || view !== "triage") return /* @__PURE__ */ jsx8(
       LinearBoard,
       {
         ctx,
@@ -1625,8 +1626,8 @@ var Tab = ({ ctx }) => {
         onCount: setMineCount
       }
     );
-    if (!teams.length) return /* @__PURE__ */ jsx7(Skeleton3, { active: true });
-    return /* @__PURE__ */ jsx7(
+    if (!teams.length) return /* @__PURE__ */ jsx8(Skeleton3, { active: true });
+    return /* @__PURE__ */ jsx8(
       TriageView,
       {
         ctx,
@@ -1640,7 +1641,7 @@ var Tab = ({ ctx }) => {
     );
   };
   const toBody = () => {
-    if (teamsError && !teams.length) return /* @__PURE__ */ jsx7(
+    if (teamsError && !teams.length) return /* @__PURE__ */ jsx8(
       Alert4,
       {
         type: "error",
@@ -1649,14 +1650,14 @@ var Tab = ({ ctx }) => {
         action: retryButton
       }
     );
-    if (!teams.length && teamsLoaded) return /* @__PURE__ */ jsx7(Typography3.Text, { type: "secondary", children: "No teams found in this workspace." });
-    return /* @__PURE__ */ jsxs5(
+    if (!teams.length && teamsLoaded) return /* @__PURE__ */ jsx8(Typography3.Text, { type: "secondary", children: "No teams found in this workspace." });
+    return /* @__PURE__ */ jsxs6(
       Flex4,
       {
         vertical: true,
         gap: 12,
         children: [
-          config.showTriage && /* @__PURE__ */ jsx7(
+          config.showTriage && /* @__PURE__ */ jsx8(
             ViewSwitch,
             {
               value: view,
@@ -1669,22 +1670,27 @@ var Tab = ({ ctx }) => {
       }
     );
   };
-  return /* @__PURE__ */ jsx7(
+  return /* @__PURE__ */ jsxs6(
     Flex4,
     {
       vertical: true,
       gap: 12,
-      children: /* @__PURE__ */ jsx7(
-        TabCard,
-        {
-          size: "small",
-          variant: "borderless",
-          classNames: { header: "linear-tab-head" },
-          title,
-          extra: refreshButton,
-          children: toBody()
-        }
-      )
+      children: [
+        /* @__PURE__ */ jsxs6(
+          Flex4,
+          {
+            gap: 12,
+            align: "flex-end",
+            justify: "space-between",
+            wrap: true,
+            children: [
+              header,
+              refreshButton
+            ]
+          }
+        ),
+        toBody()
+      ]
     }
   );
 };
