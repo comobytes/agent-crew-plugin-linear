@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Flex, Select, Tag } from 'antd';
+import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
-  groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
+  filterByStates, groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
 } from './board';
 import { boardCache } from './boardCache';
 import { createBoardLoader, type BoardState } from './boardLoader';
@@ -41,11 +41,6 @@ const CSS = `
 .lb-start:hover{background:#0f2a1c}
 .lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
 .lb-btn:hover{border-color:var(--lb-accent)}
-.lb-sk{height:116px;display:flex;flex-direction:column;gap:11px}
-.lb-sk i{display:block;height:10px;border-radius:4px;background:var(--lb-line);animation:lb-pulse 1.4s ease-in-out infinite}
-.lb-sk i:last-child{height:26px;width:80px;align-self:flex-end}
-@keyframes lb-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.lb-sk i{animation:none}}
 .lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 `;
 
@@ -79,8 +74,8 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs
 
 const SLOW_MS = 10_000;
 
-/** The loading panel: two placeholder columns, and after 10 s a way to try again. */
-const LoadingColumns = ({ team, onRetry }: { team?: string; onRetry: () => void }) => {
+/** The loading panel: a skeleton, and after 10 s a way to try again. */
+const LoadingBoard = ({ team, onRetry }: { team?: string; onRetry: () => void }) => {
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -90,16 +85,7 @@ const LoadingColumns = ({ team, onRetry }: { team?: string; onRetry: () => void 
   }, [attempt]);
   return (
     <Flex vertical gap={12} role="status">
-      <Flex gap={14} align="flex-start" style={{ overflowX: 'auto' }} aria-hidden>
-        {[{ type: 'backlog', title: 'Backlog' }, { type: 'unstarted', title: 'Todo' }].map((c) => (
-          <div key={c.type} className="lb-col">
-            <Flex vertical gap={10}>
-              <div className="lb-col-h"><span><span style={{ color: STATE_DOT[c.type] }}>○</span> {c.title}</span></div>
-              {[0, 1].map((n) => <div key={n} className="lb-card lb-sk"><i style={{ width: '40%' }} /><i style={{ width: '90%' }} /><i style={{ width: '70%' }} /><i /></div>)}
-            </Flex>
-          </div>
-        ))}
-      </Flex>
+      <Skeleton active paragraph={{ rows: 6 }} />
       <div className="lb-prompt">$ fetching issues{team ? ` for ${team}` : ''}</div>
       {slow && (
         <Flex gap={10} align="center" wrap>
@@ -147,11 +133,12 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   const synced = syncedAt === undefined ? '' : toWaitingText(syncedAt, Math.max(now, syncedAt));
   // Without teams there is no team to reload yet, so ask for the teams again.
   const retry = () => { if (team) void loader.refresh(); else onRetryTeams(); };
-  useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
+  const shown = issues ? filterByStates(issues, selected ?? []) : null;
+  const count = shown?.length;
+  useEffect(() => { onCount?.(count ?? null); }, [count, onCount]);
   // No columns until the issues are in, so loading and errors do not look like empty states.
-  const columns = issues ? groupIssuesByState(sortIssues(issues, sort), states, selected ?? []) : [];
+  const columns = shown ? groupIssuesByState(sortIssues(shown, sort), states, selected ?? []) : [];
   const teamName = teams.find((t) => t.key === team)?.name;
-  const count = issues?.length;
   return (
     <div className="lb">
       <style>{CSS}</style>
@@ -176,7 +163,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
           <button type="button" className="lb-btn" onClick={retry}>↻ refresh</button>
         </Flex>
         <Flex gap={8} align="center" wrap justify="flex-end" role="group" aria-label="Sort cards">
-          {sort !== 'updated' && !hasSortValues(issues ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
+          {sort !== 'updated' && !hasSortValues(shown ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
           <span className="lb-prompt">sort</span>
           {SORTS.map((s) => (
             <button key={s} type="button" aria-pressed={sort === s} className={`lb-chip${sort === s ? ' on' : ''}`} onClick={() => { saveSort(s); setSort(s); }}>
@@ -208,8 +195,8 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         )}
         {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
         {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={retry}>Retry</Button>} />}
-        {!error && issues === null && <LoadingColumns team={team ?? readTeam() ?? defaultTeam} onRetry={retry} />}
-        {!error && issues?.length === 0 && !columns.length && <Empty description="No issues assigned to you in these states" />}
+        {!error && issues === null && <LoadingBoard team={team ?? readTeam() ?? defaultTeam} onRetry={retry} />}
+        {!error && count === 0 && !columns.length && <Empty description="No issues assigned to you in these states" />}
         {!!columns.length && (
           <Flex gap={14} align="flex-start" style={{ overflowX: 'auto', paddingBottom: 8 }}>
             {columns.map((c) => (

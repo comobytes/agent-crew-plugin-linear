@@ -14,6 +14,8 @@ function manualApi() {
   const api = <T,>(path: string) => { paths.push(path); return new Promise<T>((res, rej) => { waiting.set(path, res as (v: unknown) => void); failing.set(path, rej); }); };
   return { api, paths, answer: (path: string, v: unknown) => waiting.get(path)!(v), fail: (path: string, m: string) => failing.get(path)!(new Error(m)) };
 }
+const ISSUES = '/issues?team=AGE&states=AGE-todo%2CAGE-done';
+const PRS = '/prs?team=AGE&states=AGE-todo%2CAGE-done';
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 test('switching team loads that team\'s states and issues, and a late reply for the old team is dropped', async () => {
@@ -29,25 +31,45 @@ test('switching team loads that team\'s states and issues, and a late reply for 
   m.answer('/states?team=OPS', { states: states('OPS') });
   await tick();
   assert.deepEqual(last.selected, ['OPS-todo']); // defaults: not completed
-  assert.ok(m.paths.includes('/issues?team=OPS&states=OPS-todo'));
+  assert.ok(m.paths.includes('/issues?team=OPS&states=OPS-todo%2COPS-done')); // every state, not only the selected ones
   assert.ok(!m.paths.some((p) => p.startsWith('/issues?team=AGE')));
-  m.answer('/issues?team=OPS&states=OPS-todo', { issues: [issue('OPS-1')] });
+  m.answer('/issues?team=OPS&states=OPS-todo%2COPS-done', { issues: [issue('OPS-1')] });
   await tick();
   assert.deepEqual(last.issues?.map((i) => i.key), ['OPS-1']);
 });
 
-test('a slow issues reply for an older selection never overwrites the newer one', async () => {
+test('choosing states fetches nothing and keeps the loaded list, also while it is still loading', async () => {
   const m = manualApi();
   let last!: BoardState;
   const loader = createBoardLoader(m.api, (s) => { last = s; });
   void loader.selectTeam('AGE');
   m.answer('/states?team=AGE', { states: states('AGE') });
   await tick();
-  void loader.setSelected(['AGE-todo', 'AGE-done']);
-  m.answer('/issues?team=AGE&states=AGE-todo%2CAGE-done', { issues: [issue('AGE-2')] });
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [issue('AGE-1')] }); // the older request answers last
+  loader.setSelected(['AGE-done']); // before the issues answered
+  m.answer(ISSUES, { issues: [issue('AGE-1')] });
   await tick();
-  assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-2']);
+  m.answer(PRS, { prs: {} });
+  await tick();
+  const calls = m.paths.length;
+  loader.setSelected(['AGE-todo', 'AGE-done']);
+  assert.equal(m.paths.length, calls);
+  assert.deepEqual(last.selected, ['AGE-todo', 'AGE-done']);
+  assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-1']);
+  assert.equal(last.refreshing, false);
+});
+
+test('a chip clicked while a refresh loads the states is not undone', async () => {
+  const m = manualApi();
+  const cache = memoryCache();
+  cache.saved.set('AGE', snapshot());
+  let last!: BoardState;
+  const loader = createBoardLoader(m.api, (s) => { last = s; }, cache);
+  void loader.open('AGE');
+  loader.setSelected(['AGE-done']);
+  m.answer('/states?team=AGE', { states: states('AGE') });
+  await tick();
+  assert.deepEqual(last.selected, ['AGE-done']);
+  assert.deepEqual(cache.saved.get('AGE')?.selected, ['AGE-done']);
 });
 
 test('one /prs request per board load, only when there are issues', async () => {
@@ -56,7 +78,7 @@ test('one /prs request per board load, only when there are issues', async () => 
   void loader.selectTeam('AGE');
   m.answer('/states?team=AGE', { states: states('AGE') });
   await tick();
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [issue('AGE-1'), issue('AGE-2'), issue('AGE-3')] });
+  m.answer(ISSUES, { issues: [issue('AGE-1'), issue('AGE-2'), issue('AGE-3')] });
   await tick();
   assert.equal(m.paths.filter((p) => p.startsWith('/prs')).length, 1);
 });
@@ -68,11 +90,9 @@ test('refresh and retry keep the chosen chips; a failed first load falls back to
   void loader.selectTeam('AGE');
   m.answer('/states?team=AGE', { states: states('AGE') });
   await tick();
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [] });
+  m.answer(ISSUES, { issues: [] });
   await tick();
-  void loader.setSelected(['AGE-done']);
-  m.answer('/issues?team=AGE&states=AGE-done', { issues: [] });
-  await tick();
+  loader.setSelected(['AGE-done']);
   void loader.refresh();
   assert.deepEqual(last.selected, ['AGE-done']); // not reset while reloading
   m.answer('/states?team=AGE', { states: states('AGE') });
@@ -100,15 +120,17 @@ test('a PR lookup failure keeps the board; an issues failure shows the error', a
   void loader.selectTeam('AGE');
   m.answer('/states?team=AGE', { states: states('AGE') });
   await tick();
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [issue('AGE-1')] });
+  m.answer(ISSUES, { issues: [issue('AGE-1')] });
   await tick();
-  m.fail('/prs?team=AGE&states=AGE-todo', 'boom');
+  m.fail(PRS, 'boom');
   await tick();
   assert.equal(last.prsFailed, true);
   assert.equal(last.issues?.length, 1);
   assert.equal(last.error, null);
-  void loader.setSelected(['AGE-done']);
-  m.fail('/issues?team=AGE&states=AGE-done', 'Could not reach Linear');
+  void loader.refresh();
+  m.answer('/states?team=AGE', { states: states('AGE') });
+  await tick();
+  m.fail(ISSUES, 'Could not reach Linear');
   await tick();
   assert.equal(last.error, 'Could not reach Linear');
 });
@@ -125,7 +147,7 @@ test('a loader disposed by StrictMode and started again keeps reporting', async 
   assert.deepEqual(last?.selected, ['AGE-todo']);
   loader.dispose();
   const before = last;
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [] });
+  m.answer(ISSUES, { issues: [] });
   await tick();
   assert.equal(last, before); // really unmounted: no more updates
 });
@@ -149,7 +171,7 @@ test('a second visit shows the cached list before any reply, then replaces it', 
   m.answer('/states?team=AGE', { states: states('AGE') });
   await tick();
   assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-1']); // still shown while issues load
-  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [issue('AGE-2')] });
+  m.answer(ISSUES, { issues: [issue('AGE-2')] });
   await tick();
   assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-2']);
   assert.equal(last.refreshing, false);
@@ -158,7 +180,7 @@ test('a second visit shows the cached list before any reply, then replaces it', 
 });
 
 test('a failed background refresh keeps the cached list and its sync time', async () => {
-  for (const path of ['/states?team=AGE', '/issues?team=AGE&states=AGE-todo']) {
+  for (const path of ['/states?team=AGE', ISSUES]) {
     const m = manualApi();
     const cache = memoryCache();
     cache.saved.set('AGE', snapshot());
@@ -175,15 +197,11 @@ test('a failed background refresh keeps the cached list and its sync time', asyn
   }
 });
 
-test('picking a team or changing states does not show a stale list', () => {
+test('picking a team does not show a stale list', () => {
   const cache = memoryCache();
   cache.saved.set('AGE', snapshot());
   let last!: BoardState;
   const loader = createBoardLoader(manualApi().api, (s) => { last = s; }, cache);
   void loader.selectTeam('AGE');
   assert.equal(last.issues, null);
-  void loader.open('AGE');
-  void loader.setSelected(['AGE-done']);
-  assert.equal(last.issues, null);
-  assert.equal(last.syncedAt, undefined);
 });
