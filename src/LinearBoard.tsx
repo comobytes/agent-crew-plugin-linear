@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { Alert, Button, Empty, Flex, Segmented, Select } from 'antd';
+import { Alert, Button, Flex, Segmented, Select } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
   filterByStates, groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
 } from './board';
 import { boardCache } from './boardCache';
-import { BoardSkeleton } from './BoardSkeleton';
-import { Chip, type ChipTone } from './Chip';
-import { FilterPills } from './FilterPills';
+import { BoardSkeleton } from '@comobytes/agent-crew-ui/BoardSkeleton';
+import { Chip, type ChipTone } from '@comobytes/agent-crew-ui/Chip';
+import { InlineEmpty } from '@comobytes/agent-crew-ui/InlineEmpty';
+import { TogglePills } from './TogglePills';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
 import { toWaitingText } from './triage';
@@ -209,8 +210,6 @@ const LoadingBoard = ({ onRetry }: LoadingBoardProps) => {
     <Flex
       vertical
       gap={12}
-      role="status"
-      aria-label="Loading"
     >
       <BoardSkeleton />
       {slow && (
@@ -338,9 +337,8 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
             align="center"
           >
             <Prompt>state</Prompt>
-            <FilterPills
+            <TogglePills
               label="Show states"
-              multiple
               options={states.map((s) => {
                 const on = !!selected?.includes(s.id);
                 return {
@@ -383,7 +381,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
             onRetry={retry}
           />
         )}
-        {!error && count === 0 && !columns.length && <Empty description="No issues assigned to you in these states" />}
+        {!error && count === 0 && !columns.length && <InlineEmpty>No issues assigned to you in these states</InlineEmpty>}
         {!!columns.length && (
           <Columns
             gap={14}

@@ -5,7 +5,7 @@ import styled from 'styled-components';
 import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
-import { PageHeader } from './PageHeader';
+import { PageHeader } from '@comobytes/agent-crew-ui/PageHeader';
 import { TriageView } from './TriageView';
 import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';

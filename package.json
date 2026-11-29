@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@comobytes/agent-crew-sdk": "0.1.4",
+    "@comobytes/agent-crew-ui": "0.1.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.3",
     "antd": "^6.7.2",
