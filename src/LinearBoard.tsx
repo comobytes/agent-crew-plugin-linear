@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
+import { Alert, Button, Empty, Flex, Segmented, Select, Skeleton } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
   filterByStates, groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
 } from './board';
 import { boardCache } from './boardCache';
+import { Chip, type ChipTone } from './Chip';
+import { FilterPills } from './FilterPills';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
 import { toWaitingText } from './triage';
@@ -12,40 +14,32 @@ import { toWaitingText } from './triage';
 /** Hosts that can open New Task from a tab offer `ctx.newTask`; older ones do not. */
 type CtxWithNewTask = WebPluginContext & { newTask?: (draft: NewTaskDraft) => void };
 
-const PR_COLORS: Record<string, string> = { open: 'green', draft: 'default', merged: 'purple', closed: 'red' };
+const PR_TONES: Record<string, ChipTone> = { open: 'accent', draft: 'neutral', merged: 'violet', closed: 'red' };
 
-/** Terminal look of the board; scoped under .lb so it cannot leak into the host. */
+/** Terminal look of the board; scoped under .lb so it cannot leak into the host. Colors and radii are the host's, so it follows its light and dark mode. */
 const CSS = `
-.lb{--lb-bg:#0b100e;--lb-card:#0e1512;--lb-line:#1d2925;--lb-fg:#e6efe9;--lb-dim:#7d8c85;--lb-accent:#3dff8f;--lb-warn:#f5a524;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
+.lb{--lb-bg:var(--ac-inset);--lb-card:var(--ac-panel);--lb-line:var(--ac-line);--lb-fg:var(--ac-text);--lb-dim:var(--ac-muted);--lb-accent:var(--ac-primary);--lb-warn:var(--ac-warn);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
 .lb *{font-family:inherit}
 .lb-prompt{color:var(--lb-dim);font-size:12px}
 .lb-prompt b{color:var(--lb-fg);font-weight:400}
 .lb-title{font-size:30px;font-weight:700;margin:0;line-height:1.1}
 .lb-title i{color:var(--lb-accent);font-style:normal}
-.lb-bar{border:1px solid var(--lb-line);border-radius:8px;padding:10px 14px;background:var(--lb-card)}
-.lb-chip{cursor:pointer;user-select:none;border:1px solid var(--lb-line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--lb-dim);background:transparent;display:inline-flex;gap:6px;align-items:center}
-.lb-chip.on{border-color:#1f5a3c;color:var(--lb-fg);background:#0f2219}
-.lb-chip:hover{border-color:var(--lb-accent)}
-.lb-chip em{font-style:normal;font-size:11px;opacity:.7}
-.lb-col{border:1px solid var(--lb-line);border-radius:10px;padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
+.lb-bar{border:1px solid var(--lb-line);border-radius:var(--ac-radius-card,8px);padding:10px 14px;background:var(--lb-card)}
+.lb-col{border:1px solid var(--lb-line);border-radius:var(--ac-radius-card,8px);padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
 .lb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
 .lb-col-h small{color:var(--lb-dim);font-size:10px;letter-spacing:.08em;font-weight:400}
-.lb-card{border:1px solid var(--lb-line);border-radius:8px;padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
-.lb-card:hover{border-color:#2b4a3b}
+.lb-card{border:1px solid var(--lb-line);border-radius:var(--ac-radius-card,8px);padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
+.lb-card:hover{border-color:var(--ac-lineStrong)}
 .lb-key{color:var(--lb-dim);font-size:11px}
 .lb-key a{color:var(--lb-dim)}
 .lb-key a:hover{color:var(--lb-accent)}
 .lb-issue-title{font-size:13px;font-weight:700;line-height:1.35}
-.lb-label{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:4px;color:#c9a6ff;background:#1e1530;border:1px solid #3a2a5c}
-.lb-start{align-self:flex-end;font-size:12px;padding:3px 12px;border-radius:5px;border:1px solid var(--lb-accent);color:var(--lb-accent);background:transparent;cursor:pointer}
-.lb-start:hover{background:#0f2a1c}
-.lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
-.lb-btn:hover{border-color:var(--lb-accent)}
 .lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 `;
 
 const COLUMN_TAG: Record<string, string> = { triage: 'TRIAGE', backlog: 'BACKLOG', unstarted: 'UNSTARTED', started: 'STARTED', completed: 'COMPLETED', canceled: 'CANCELED' };
-const STATE_DOT: Record<string, string> = { triage: '#7d8c85', backlog: '#7d8c85', unstarted: '#e6efe9', started: '#f5a524', completed: '#3dff8f', canceled: '#7d8c85' };
+const MUTED_DOT = 'var(--ac-muted)';
+const STATE_DOT: Record<string, string> = { triage: MUTED_DOT, backlog: MUTED_DOT, unstarted: 'var(--ac-text)', started: 'var(--ac-warn)', completed: 'var(--ac-primary)', canceled: MUTED_DOT };
 
 const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs: LinearPr[]; prsFailed: boolean; onStart: (i: LinearIssue) => void }) => (
   <div className="lb-card">
@@ -57,18 +51,18 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs
       {issue.url && <a className="lb-key" href={issue.url} target="_blank" rel="noreferrer" aria-label={`Open ${issue.key} in Linear`}>↗</a>}
     </Flex>
     <div className="lb-issue-title">{issue.title}</div>
-    {!!issue.labels?.length && <Flex gap={4} wrap>{issue.labels.map((l) => <span key={l} className="lb-label">{l}</span>)}</Flex>}
+    {!!issue.labels?.length && <Flex gap={4} wrap>{issue.labels.map((l) => <Chip key={l} tone="violet">{l}</Chip>)}</Flex>}
     {(prs.length > 0 || prsFailed) && (
       <Flex gap={6} wrap align="center">
         {prs.map((pr) => (
           <a key={pr.url} href={pr.url} target="_blank" rel="noreferrer">
-            <Tag color={pr.state ? PR_COLORS[pr.state] : undefined} style={{ cursor: 'pointer', margin: 0 }}>{toPrText(pr)}</Tag>
+            <Chip tone={pr.state ? PR_TONES[pr.state] : undefined}>{toPrText(pr)}</Chip>
           </a>
         ))}
         {prsFailed && <span className="lb-key">PR links unavailable</span>}
       </Flex>
     )}
-    <div className="lb-sep"><button type="button" className="lb-start" onClick={() => onStart(issue)}>▷ start task</button></div>
+    <div className="lb-sep"><Button size="small" onClick={() => onStart(issue)}>▷ start task</Button></div>
   </div>
 );
 
@@ -90,7 +84,7 @@ const LoadingBoard = ({ team, onRetry }: { team?: string; onRetry: () => void })
       {slow && (
         <Flex gap={10} align="center" wrap>
           <span style={{ color: 'var(--lb-warn)', fontSize: 12 }}>This is taking longer than 10 s.</span>
-          <button type="button" className="lb-btn" onClick={() => { setAttempt((n) => n + 1); onRetry(); }}>↻ retry</button>
+          <Button size="small" onClick={() => { setAttempt((n) => n + 1); onRetry(); }}>↻ retry</Button>
         </Flex>
       )}
     </Flex>
@@ -160,37 +154,34 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
             aria-label={teamName ? `Team ${teamName}` : 'Team'}
           />
           {synced && <span className="lb-prompt" aria-live="polite">synced {synced === 'just now' ? synced : `${synced} ago`}{refreshing ? ' · refreshing…' : ''}</span>}
-          <button type="button" className="lb-btn" onClick={retry}>↻ refresh</button>
+          <Button onClick={retry}>↻ refresh</Button>
         </Flex>
         <Flex gap={8} align="center" wrap justify="flex-end" role="group" aria-label="Sort cards">
           {sort !== 'updated' && !hasSortValues(shown ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
           <span className="lb-prompt">sort</span>
-          {SORTS.map((s) => (
-            <button key={s} type="button" aria-pressed={sort === s} className={`lb-chip${sort === s ? ' on' : ''}`} onClick={() => { saveSort(s); setSort(s); }}>
-              {s === 'updated' ? 'last updated' : s}
-            </button>
-          ))}
+          <Segmented<(typeof SORTS)[number]>
+            value={sort}
+            onChange={(s) => { saveSort(s); setSort(s); }}
+            options={SORTS.map((s) => ({ value: s, label: s === 'updated' ? 'last updated' : s }))}
+          />
         </Flex>
         {!!states.length && (
           <Flex className="lb-bar" gap={8} wrap align="center">
             <span className="lb-prompt">state</span>
-            {states.map((s) => {
-              const on = !!selected?.includes(s.id);
-              const n = columns.find((c) => c.id === s.id)?.issues.length;
-              return (
-                <span
-                  key={s.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={on}
-                  className={`lb-chip${on ? ' on' : ''}`}
-                  onClick={() => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id]))}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-                >
-                  <span style={{ color: STATE_DOT[s.type] ?? '#7d8c85' }}>●</span>{s.name}{on && n !== undefined && <em>{n}</em>}
-                </span>
-              );
-            })}
+            <FilterPills
+              label="Show states"
+              multiple
+              options={states.map((s) => {
+                const on = !!selected?.includes(s.id);
+                return {
+                  key: s.id,
+                  label: <><span style={{ color: STATE_DOT[s.type] ?? MUTED_DOT }}>●</span>{s.name}</>,
+                  count: on ? columns.find((c) => c.id === s.id)?.issues.length : undefined,
+                  on,
+                  onSelect: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id])),
+                };
+              })}
+            />
           </Flex>
         )}
         {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
@@ -203,7 +194,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
               <div key={c.id} className="lb-col">
                 <Flex vertical gap={10}>
                   <div className="lb-col-h">
-                    <span><span style={{ color: STATE_DOT[c.type] ?? '#7d8c85' }}>●</span> {c.title} <span className="lb-key">{c.issues.length}</span></span>
+                    <span><span style={{ color: STATE_DOT[c.type] ?? MUTED_DOT }}>●</span> {c.title} <span className="lb-key">{c.issues.length}</span></span>
                     <small>{COLUMN_TAG[c.type] ?? ''}</small>
                   </div>
                   {c.issues.map((i) => <IssueCard key={i.key} issue={i} prs={prs[i.key] ?? []} prsFailed={prsFailed} onStart={start} />)}
