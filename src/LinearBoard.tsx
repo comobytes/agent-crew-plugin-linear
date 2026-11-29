@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { Alert, Button, Empty, Flex, Segmented, Select, Skeleton } from 'antd';
+import { Alert, Button, Empty, Flex, Segmented, Select } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
   filterByStates, groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
 } from './board';
 import { boardCache } from './boardCache';
+import { BoardSkeleton } from './BoardSkeleton';
 import { Chip, type ChipTone } from './Chip';
 import { FilterPills } from './FilterPills';
 import { createBoardLoader, type BoardState } from './boardLoader';
@@ -189,10 +190,10 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: IssueCardProps) => (
 
 const SLOW_MS = 10_000;
 
-type LoadingBoardProps = { team?: string; onRetry: () => void };
+type LoadingBoardProps = { onRetry: () => void };
 
 /** The loading panel: a skeleton, and after 10 s a way to try again. */
-const LoadingBoard = ({ team, onRetry }: LoadingBoardProps) => {
+const LoadingBoard = ({ onRetry }: LoadingBoardProps) => {
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -209,12 +210,9 @@ const LoadingBoard = ({ team, onRetry }: LoadingBoardProps) => {
       vertical
       gap={12}
       role="status"
+      aria-label="Loading"
     >
-      <Skeleton
-        active
-        paragraph={{ rows: 6 }}
-      />
-      <Prompt as="div">$ fetching issues{team ? ` for ${team}` : ''}</Prompt>
+      <BoardSkeleton />
       {slow && (
         <Flex
           gap={10}
@@ -382,7 +380,6 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         )}
         {!error && issues === null && (
           <LoadingBoard
-            team={team ?? readTeam() ?? defaultTeam}
             onRetry={retry}
           />
         )}
