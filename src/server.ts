@@ -1,4 +1,4 @@
-import { definePlugin } from '@agent-crew/plugin-sdk';
+import { definePlugin } from '@comobytes/agent-crew-sdk';
 import { toTextFromInternalIssue } from './linear.mappers.js';
 import { linearRepository, type LinearRepository } from './linear.repository.js';
 import { createLinearService } from './linear.service.js';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TriageIssue } from './linear.types.js';
-import { countPastSla, saveTriageHidden, toDraftWithReport, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
+import { countPastSla, saveTriageHidden, toSkillDraft, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const t = (n: number, extra: Partial<TriageIssue> = {}): TriageIssue => ({ id: `${n}`, key: `AGE-${n}`, title: `T${n}`, status: 'Triage', priority: 'No priority', team: 'AGE', source: 'linear', ...extra });
@@ -35,11 +35,9 @@ test('priority sort and source filter with counts', () => {
   assert.deepEqual(toSourceCounts(list), [{ source: 'sentry', count: 1 }, { source: 'slack', count: 2 }]);
 });
 
-test('start task with report adds the report to the problem and keeps the link', () => {
-  const d = toDraftWithReport({ ...t(7), url: 'https://l/AGE-7', description: 'boom' }, ' type: bug\nwhere: a.ts:3 ');
-  assert.equal(d.link?.label, 'AGE-7');
-  assert.match(d.problem ?? '', /boom[\s\S]*Triage report:\ntype: bug\nwhere: a\.ts:3$/);
-  assert.doesNotMatch(toDraftWithReport(t(8)).problem ?? '', /Triage report/);
+test('a skill draft calls the skill with the issue key and keeps the title and link', () => {
+  const d = toSkillDraft({ ...t(7), url: 'https://l/AGE-7' }, 'product-loop');
+  assert.deepEqual(d, { title: 'AGE-7: T7', problem: '/product-loop AGE-7', link: { label: 'AGE-7', url: 'https://l/AGE-7' } });
 });
 
 test('hiding the triage view saves only that setting, and reports a refusal', async () => {

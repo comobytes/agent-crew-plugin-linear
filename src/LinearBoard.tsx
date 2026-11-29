@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Flex, Select, Tag } from 'antd';
-import type { NewTaskDraft, WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
   groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
 } from './board';

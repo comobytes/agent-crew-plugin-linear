@@ -1,4 +1,4 @@
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/web.tsx
+// src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback: useCallback2, useEffect: useEffect3, useRef: useRef2, useState: useState4 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -7,7 +7,7 @@ const { Alert: Alert4, AutoComplete, Button: Button4, Card, Flex: Flex4, Segment
 // node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/boardCache.ts
+// src/boardCache.ts
 var PREFIX = "linear.cache.";
 var read = (key, valid) => {
   try {
@@ -36,7 +36,7 @@ var clearCache = () => {
   }
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/linear.mappers.ts
+// src/linear.mappers.ts
 var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 
 ${i.description}` : ""}${i.url ? `
@@ -53,7 +53,7 @@ var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
 };
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/board.ts
+// src/board.ts
 function groupIssuesByState(issues, states) {
   const columns = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
@@ -123,13 +123,13 @@ var saveTeam = (key) => {
   }
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/LinearBoard.tsx
+// src/LinearBoard.tsx
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert, Button, Empty, Flex, Select, Tag } = __shared_antd_3;
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/boardLoader.ts
+// src/boardLoader.ts
 var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false };
 function createBoardLoader(api, onChange, cache) {
   let state = EMPTY;
@@ -219,7 +219,7 @@ function createBoardLoader(api, onChange, cache) {
   };
 }
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/triage.ts
+// src/triage.ts
 var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
 var ms = (iso) => {
   const t = iso ? Date.parse(iso) : NaN;
@@ -252,15 +252,7 @@ function toVisibleTriage(issues, source, sort) {
   return issues.filter((i) => source === null || i.source === source).sort((a, b) => sort === "newest" ? since(b) === since(a) ? 0 : since(b) - since(a) || 0 : sort === "priority" ? byPriority(a) - byPriority(b) || since(a) - since(b) : since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1);
 }
 var countPastSla = (issues, now) => issues.filter((i) => toSlaLevel(i, now) === "breached").length;
-var toSkillArg = (i) => i.key;
-var toDraftWithReport = (i, report) => ({
-  title: `${i.key}: ${i.title}`,
-  problem: `${toProblemFromInternalIssue(i)}${report?.trim() ? `
-
-Triage report:
-${report.trim()}` : ""}`,
-  link: { label: i.key, url: i.url }
-});
+var toSkillDraft = (i, skill) => ({ ...toDraftFromInternalIssue(i), problem: `/${skill} ${i.key}` });
 async function saveTriageHidden(pluginId, send = fetch) {
   const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ showTriage: false }) });
   if (res.ok) return;
@@ -282,7 +274,7 @@ var saveView = (v) => {
   }
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/LinearBoard.tsx
+// src/LinearBoard.tsx
 const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_4;
 var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
@@ -524,13 +516,13 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
   ] });
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/TriageView.tsx
+// src/TriageView.tsx
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState3 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert3, Button: Button3, Dropdown, Empty: Empty2, Flex: Flex3, Select: Select2, Skeleton, Tag: Tag2, Typography: Typography2 } = __shared_antd_6;
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/TriageOff.tsx
+// src/TriageOff.tsx
 const __shared_react_7 = globalThis.__AGENT_CREW__.shared["react"];
 const { useState: useState2 } = __shared_react_7;
 const __shared_antd_8 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -569,12 +561,12 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
   ] });
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/TriageView.tsx
+// src/TriageView.tsx
 const __shared_react_jsx_runtime_10 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_10;
 var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
 var SLA_COLOR = { none: void 0, ok: void 0, near: "#d48806", breached: "#cf1322" };
-var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
+var Row = ({ issue, now, selected, skill, ctx, onSelect, onRun }) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
   const others = SKILLS.filter((s) => s !== skill && (s !== "sentry-issue-triage" || issue.source === "sentry"));
@@ -590,25 +582,6 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
         SOURCE_LABELS[issue.source],
         issue.sourceDetail ? ` \xB7 ${issue.sourceDetail}` : "",
         issue.reporter ? ` \xB7 ${issue.reporter}` : ""
-      ] }),
-      run?.state === "running" && /* @__PURE__ */ jsxs3(Typography2.Text, { style: { fontSize: 12 }, children: [
-        "\u25CF ",
-        run.skill,
-        " \xB7 ",
-        toWaitingText(run.startedAt, now),
-        run.url && /* @__PURE__ */ jsxs3(Fragment, { children: [
-          " \xB7 ",
-          /* @__PURE__ */ jsx3("a", { href: run.url, onClick: (e) => e.stopPropagation(), children: "open run \u2192" })
-        ] })
-      ] }),
-      run?.state === "done" && /* @__PURE__ */ jsxs3(Typography2.Text, { style: { fontSize: 12, color: "#722ed1" }, children: [
-        run.summary || "Report ready",
-        " \xB7 ",
-        /* @__PURE__ */ jsx3("a", { onClick: onSelect, children: "read report \u2192" })
-      ] }),
-      run?.state === "failed" && /* @__PURE__ */ jsxs3(Typography2.Text, { type: "danger", style: { fontSize: 12 }, children: [
-        run.skill,
-        " failed"
       ] })
     ] }),
     /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 4, align: "flex-end", onClick: (e) => e.stopPropagation(), children: [
@@ -616,12 +589,12 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
         level === "breached" ? "\u2691 " : "",
         waiting
       ] }),
-      (!run || run.state === "failed") && /* @__PURE__ */ jsx3(
+      /* @__PURE__ */ jsx3(
         Dropdown.Button,
         {
           size: "small",
           onClick: () => onRun(skill),
-          menu: { items: [...others.map((s) => ({ key: s, label: s })), { key: "__task", label: "start a task instead" }], onClick: ({ key }) => key === "__task" ? host.newTask?.(toDraftWithReport(issue)) : onRun(key) },
+          menu: { items: [...others.map((s) => ({ key: s, label: s })), { key: "__task", label: "start a task instead" }], onClick: ({ key }) => key === "__task" ? ctx.newTask?.(toDraftFromInternalIssue(issue)) : onRun(key) },
           children: "\u26A1 triage"
         }
       ),
@@ -629,7 +602,7 @@ var Row = ({ issue, now, run, selected, skill, host, onSelect, onRun }) => {
     ] })
   ] });
 };
-var Detail = ({ issue, run, host }) => /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 8, style: { flex: "0 0 340px", minWidth: 0 }, children: [
+var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 8, style: { flex: "0 0 340px", minWidth: 0 }, children: [
   /* @__PURE__ */ jsxs3(Typography2.Title, { level: 5, style: { margin: 0 }, children: [
     issue.key,
     " \xB7 ",
@@ -643,16 +616,8 @@ var Detail = ({ issue, run, host }) => /* @__PURE__ */ jsxs3(Flex3, { vertical: 
     toWaitingText(toWaitingSince(issue), Date.now())
   ] }),
   issue.description && /* @__PURE__ */ jsx3(Typography2.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: issue.description }),
-  run?.state === "done" && run.report && /* @__PURE__ */ jsxs3("div", { style: { border: "1px solid #722ed1", borderRadius: 6, padding: 8 }, children: [
-    /* @__PURE__ */ jsxs3(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: [
-      "triage report \xB7 ",
-      run.skill,
-      run.cost ? ` \xB7 ${run.cost}` : ""
-    ] }),
-    /* @__PURE__ */ jsx3(Typography2.Paragraph, { style: { whiteSpace: "pre-wrap", margin: 0 }, children: run.report })
-  ] }),
   /* @__PURE__ */ jsxs3(Flex3, { gap: 8, wrap: true, children: [
-    /* @__PURE__ */ jsx3(Button3, { size: "small", type: "primary", disabled: !host.newTask, onClick: () => host.newTask?.(toDraftWithReport(issue, run?.state === "done" ? run.report : void 0)), children: "Start task with report" }),
+    /* @__PURE__ */ jsx3(Button3, { size: "small", type: "primary", disabled: !ctx.newTask, onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)), children: "Start task" }),
     issue.url && /* @__PURE__ */ jsx3(Button3, { size: "small", href: issue.url, target: "_blank", children: "accept in Linear \u2197" })
   ] }),
   /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
@@ -664,14 +629,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
   const [source, setSource] = useState3(null);
   const [sort, setSort] = useState3("oldest");
   const [selected, setSelected] = useState3(null);
-  const [runs, setRuns] = useState3({});
   const [notice, setNotice] = useState3(null);
   const [now, setNow] = useState3(() => Date.now());
-  const loadRuns = useCallback(async (issues2) => {
-    if (!ctx.runsFor) return;
-    const found = await Promise.all(issues2.map(async (i) => [i.key, (await ctx.runsFor(i.key).catch(() => []))[0]]));
-    setRuns(Object.fromEntries(found.filter((f) => !!f[1])));
-  }, [ctx]);
   const load = useCallback(async () => {
     if (!team) return;
     setData(null);
@@ -680,39 +639,23 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
       const out = await ctx.api(`/triage?team=${encodeURIComponent(team)}`);
       setData(out);
       onCount(out.triageEnabled ? out.issues.length : null);
-      void loadRuns(out.issues);
     } catch (e) {
       setError(e.message);
     }
-  }, [ctx, team, loadRuns, onCount]);
+  }, [ctx, team, onCount]);
   useEffect2(() => {
     void load();
   }, [load, reloadKey]);
   useEffect2(() => {
-    const id = setInterval(() => {
-      setNow(Date.now());
-      if (ctx.runsFor && data) void loadRuns(data.issues);
-    }, 15e3);
+    const id = setInterval(() => setNow(Date.now()), 15e3);
     return () => clearInterval(id);
-  }, [ctx, data, loadRuns]);
-  const run = async (issue, name) => {
-    if (!ctx.runSkill) {
-      if (ctx.newTask) ctx.newTask({ ...toDraftWithReport(issue), problem: `/${name} ${toSkillArg(issue)}` });
-      else setNotice("This version of Agent Crew cannot run a skill from a plugin tab. Update the app.");
-      return;
-    }
-    setRuns((r) => ({ ...r, [issue.key]: { state: "running", skill: name, startedAt: Date.now() } }));
-    try {
-      await ctx.runSkill(name, toSkillArg(issue), { link: { label: issue.key, url: issue.url } });
-      void loadRuns(data?.issues ?? []);
-    } catch (e) {
-      setRuns((r) => ({ ...r, [issue.key]: { state: "failed", skill: name, startedAt: Date.now() } }));
-      setNotice(e.message);
-    }
+  }, []);
+  const run = (issue, name) => {
+    if (ctx.newTask) ctx.newTask(toSkillDraft(issue, name));
+    else setNotice("This version of Agent Crew cannot open New Task from a plugin tab. Update the app.");
   };
   const issues = data?.issues ?? [];
   const visible = useMemo2(() => toVisibleTriage([...issues], source, sort), [issues, source, sort]);
-  const untriaged = issues.filter((i) => !runs[i.key] || runs[i.key].state === "failed");
   const current = issues.find((i) => i.key === selected);
   const past = countPastSla(issues, now);
   return /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
@@ -741,12 +684,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
           type: "warning",
           showIcon: true,
           message: `${issues.length} issue${issues.length === 1 ? "" : "s"} waiting in ${team}'s triage${past ? ` \xB7 ${past} past its SLA` : ""}`,
-          description: "Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear.",
-          action: /* @__PURE__ */ jsxs3(Button3, { size: "small", disabled: !untriaged.length, onClick: () => untriaged.forEach((i) => void run(i, skill)), children: [
-            "triage all untriaged (",
-            untriaged.length,
-            ")"
-          ] })
+          description: "Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
         }
       ),
       /* @__PURE__ */ jsxs3(Flex3, { gap: 6, wrap: true, align: "center", children: [
@@ -763,14 +701,14 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
         /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: "\u{1F512} everyone's \xB7 not only mine" })
       ] }),
       /* @__PURE__ */ jsxs3(Flex3, { gap: 12, align: "flex-start", wrap: true, children: [
-        /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 8, style: { flex: 1, minWidth: 280 }, children: visible.map((i) => /* @__PURE__ */ jsx3(Row, { issue: i, now, run: runs[i.key], selected: i.key === selected, skill, host: ctx, onSelect: () => setSelected(i.key), onRun: (s) => void run(i, s) }, i.key)) }),
-        current && /* @__PURE__ */ jsx3(Detail, { issue: current, run: runs[current.key], host: ctx })
+        /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 8, style: { flex: 1, minWidth: 280 }, children: visible.map((i) => /* @__PURE__ */ jsx3(Row, { issue: i, now, selected: i.key === selected, skill, ctx, onSelect: () => setSelected(i.key), onRun: (s) => run(i, s) }, i.key)) }),
+        current && /* @__PURE__ */ jsx3(Detail, { issue: current, ctx })
       ] })
     ] }))
   ] });
 };
 
-// ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-5e2688/src/web.tsx
+// src/web.tsx
 const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_11;
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {

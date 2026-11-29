@@ -1,4 +1,4 @@
-import type { PluginAgentTool, PluginContext, PluginDefinition, PluginHandler } from '@agent-crew/plugin-sdk';
+import type { PluginAgentTool, PluginContext, PluginDefinition, PluginHandler } from '@comobytes/agent-crew-sdk';
 import type { LinearRepository, LinearSession } from './linear.repository.js';
 
 /** Runs a plugin's `setup` against a recording context and exposes its routes and agent tools. */
