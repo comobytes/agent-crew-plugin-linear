@@ -185,34 +185,24 @@ const Tab = ({ ctx }: TabProps) => {
     void refresh();
   };
 
-  const header = (
-    <PageHeader
-      command="agent-crew --plugin --linear"
-      title="Linear"
-      description={`Your tickets and the triage queue, each one click from a task${status?.viewer ? ` · ${status.viewer}` : ''}`}
-    />
-  );
+  const head = {
+    command: 'agent-crew --plugin --linear',
+    title: 'Linear',
+    description: 'Your tickets and the triage queue, each one click from a task.',
+  };
   // An unreachable Linear leaves the cached board up; the board shows its own error.
   if (status && !status.configured && !teams.length) return (
     <Flex
       vertical
       gap={12}
     >
-      {header}
+      <PageHeader {...head} />
       <Card size="small">
         <Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text>
       </Card>
     </Flex>
   );
 
-  const refreshButton = (
-    <Button
-      size="small"
-      onClick={() => void refresh()}
-    >
-      Refresh
-    </Button>
-  );
   const retryButton = (
     <Button
       size="small"
@@ -282,15 +272,14 @@ const Tab = ({ ctx }: TabProps) => {
       vertical
       gap={12}
     >
-      <Flex
-        gap={12}
-        align="flex-end"
-        justify="space-between"
-        wrap
-      >
-        {header}
-        {refreshButton}
-      </Flex>
+      <PageHeader {...head}>
+        <Button
+          size="large"
+          onClick={() => void refresh()}
+        >
+          refresh
+        </Button>
+      </PageHeader>
       {toBody()}
     </Flex>
   );

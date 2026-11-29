@@ -873,6 +873,22 @@ const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-c
 const styled5 = __shared_styled_components_15.default ?? __shared_styled_components_15;
 const __shared_react_jsx_runtime_16 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx5, jsxs: jsxs4 } = __shared_react_jsx_runtime_16;
+var Bar = styled5.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+`;
+var Titles = styled5.div`
+  flex: 1;
+  min-width: 240px;
+`;
+var Actions = styled5.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+`;
 var Prompt2 = styled5.div`
   font-size: 12px;
   color: var(--ac-muted);
@@ -891,16 +907,19 @@ var Description = styled5.p`
   margin: 4px 0 0;
   color: var(--ac-text2);
 `;
-var PageHeader = ({ command, title, description }) => /* @__PURE__ */ jsxs4("div", { children: [
-  /* @__PURE__ */ jsxs4(Prompt2, { children: [
-    "$ ",
-    /* @__PURE__ */ jsx5("span", { children: command })
+var PageHeader = ({ command, title, description, children }) => /* @__PURE__ */ jsxs4(Bar, { children: [
+  /* @__PURE__ */ jsxs4(Titles, { children: [
+    /* @__PURE__ */ jsxs4(Prompt2, { children: [
+      "$ ",
+      /* @__PURE__ */ jsx5("span", { children: command })
+    ] }),
+    /* @__PURE__ */ jsxs4(H1, { children: [
+      title,
+      /* @__PURE__ */ jsx5("span", { children: "." })
+    ] }),
+    /* @__PURE__ */ jsx5(Description, { children: description })
   ] }),
-  /* @__PURE__ */ jsxs4(H1, { children: [
-    title,
-    /* @__PURE__ */ jsx5("span", { children: "." })
-  ] }),
-  /* @__PURE__ */ jsx5(Description, { children: description })
+  children && /* @__PURE__ */ jsx5(Actions, { children })
 ] });
 
 // src/TriageView.tsx
@@ -1615,31 +1634,20 @@ var Tab = ({ ctx }) => {
     setTeamsError(null);
     void refresh();
   };
-  const header = /* @__PURE__ */ jsx9(
-    PageHeader,
-    {
-      command: "agent-crew --plugin --linear",
-      title: "Linear",
-      description: `Your tickets and the triage queue, each one click from a task${status?.viewer ? ` \xB7 ${status.viewer}` : ""}`
-    }
-  );
+  const head = {
+    command: "agent-crew --plugin --linear",
+    title: "Linear",
+    description: "Your tickets and the triage queue, each one click from a task."
+  };
   if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsxs7(
     Flex5,
     {
       vertical: true,
       gap: 12,
       children: [
-        header,
+        /* @__PURE__ */ jsx9(PageHeader, { ...head }),
         /* @__PURE__ */ jsx9(Card3, { size: "small", children: /* @__PURE__ */ jsx9(Typography3.Text, { type: "secondary", children: status.error ?? "Not set up" }) })
       ]
-    }
-  );
-  const refreshButton = /* @__PURE__ */ jsx9(
-    Button5,
-    {
-      size: "small",
-      onClick: () => void refresh(),
-      children: "Refresh"
     }
   );
   const retryButton = /* @__PURE__ */ jsx9(
@@ -1720,19 +1728,14 @@ var Tab = ({ ctx }) => {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsxs7(
-          Flex5,
+        /* @__PURE__ */ jsx9(PageHeader, { ...head, children: /* @__PURE__ */ jsx9(
+          Button5,
           {
-            gap: 12,
-            align: "flex-end",
-            justify: "space-between",
-            wrap: true,
-            children: [
-              header,
-              refreshButton
-            ]
+            size: "large",
+            onClick: () => void refresh(),
+            children: "refresh"
           }
-        ),
+        ) }),
         toBody()
       ]
     }

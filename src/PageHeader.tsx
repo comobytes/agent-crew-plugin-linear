@@ -1,6 +1,26 @@
 import type { ReactNode } from 'react';
 import styled from 'styled-components';
 
+/** The actions sit on the bottom edge of the text, and move below it when there is no room beside it. */
+const Bar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+`;
+
+const Titles = styled.div`
+  flex: 1;
+  min-width: 240px;
+`;
+
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+`;
+
 const Prompt = styled.div`
   font-size: 12px;
   color: var(--ac-muted);
@@ -27,13 +47,18 @@ type PageHeaderProps = {
   command: string;
   title: string;
   description: ReactNode;
+  /** The right side: `size="large"` buttons (at most one primary), and what they need to say. */
+  children?: ReactNode;
 };
 
-/** The top of the tab, looking like the host's pages: the prompt line, the title and a one-line description. */
-export const PageHeader = ({ command, title, description }: PageHeaderProps) => (
-  <div>
-    <Prompt>$ <span>{command}</span></Prompt>
-    <H1>{title}<span>.</span></H1>
-    <Description>{description}</Description>
-  </div>
+/** The top of the tab, looking like the host's pages: the prompt line, the title and a one-line description, with the tab's actions on the right. */
+export const PageHeader = ({ command, title, description, children }: PageHeaderProps) => (
+  <Bar>
+    <Titles>
+      <Prompt>$ <span>{command}</span></Prompt>
+      <H1>{title}<span>.</span></H1>
+      <Description>{description}</Description>
+    </Titles>
+    {children && <Actions>{children}</Actions>}
+  </Bar>
 );
