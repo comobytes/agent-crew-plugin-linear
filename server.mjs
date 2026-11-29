@@ -7437,6 +7437,23 @@ var fromRawListToInternalStates = (nodes) => (Array.isArray(nodes) ? nodes : [])
   const s = obj(n);
   return str(s.id) && str(s.name) ? [{ id: str(s.id), name: str(s.name), type: str(s.type).toLowerCase() || "other" }] : [];
 });
+var STATE_TYPE_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+var toStateTypeRank = (type) => {
+  const i = STATE_TYPE_ORDER.indexOf(type);
+  return i < 0 ? STATE_TYPE_ORDER.length : i;
+};
+var toPositionsFromRawStates = (nodes) => new Map((Array.isArray(nodes) ? nodes : []).flatMap((n) => {
+  const s = obj(n);
+  return str(s.id) && typeof s.position === "number" ? [[str(s.id), s.position]] : [];
+}));
+var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
+  const at = (s) => positions.get(s.id) ?? Number.MAX_VALUE;
+  return [...states].sort((a, b) => toStateTypeRank(a.type) - toStateTypeRank(b.type) || at(a) - at(b));
+};
+var toSortValuesFromRawIssue = (raw) => {
+  const { priority, sortOrder, prioritySortOrder } = obj(raw);
+  return typeof priority === "number" && typeof sortOrder === "number" && typeof prioritySortOrder === "number" ? { priorityValue: priority, sortOrder, prioritySortOrder } : void 0;
+};
 var toPageFromInternalJson = (data) => {
   const o = obj(data);
   const cursor = str(o.cursor) || str(obj(o.pageInfo).endCursor);
@@ -19192,6 +19209,15 @@ var PRS_QUERY = `query Prs($team: ID!, $states: [ID!]!, $after: String) {
     pageInfo { hasNextPage endCursor }
   }
 }`;
+var ORDER_QUERY = `query Order($team: ID!, $states: [ID!]!, $after: String) {
+  issues(first: 100, after: $after, filter: { assignee: { isMe: { eq: true } }, team: { id: { eq: $team } }, state: { id: { in: $states } } }) {
+    nodes { identifier priority sortOrder prioritySortOrder }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+var STATE_POSITIONS_QUERY = `query StatePositions($team: String!) {
+  team(id: $team) { states(first: 100) { nodes { id position } } }
+}`;
 var TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
   issues(first: 50, after: $after, filter: { team: { id: { eq: $team } }, state: { type: { eq: "triage" } } }) {
     nodes {
@@ -19248,6 +19274,27 @@ function createLinearService(repo, getSettings) {
     return { team, states, selected: states.filter((st) => ids.includes(st.id)) };
   };
   const MAX_PAGES = 10;
+  const allIssueNodes = async (key, query, variables, tooMany) => {
+    const nodes = [];
+    let after = null;
+    for (let page = 0; ; page++) {
+      if (page === MAX_PAGES) throw new Error(tooMany);
+      const data = await repo.graphql(key, query, { ...variables, after });
+      nodes.push(...data.issues.nodes);
+      if (!data.issues.pageInfo.hasNextPage || !data.issues.pageInfo.endCursor) return nodes;
+      after = data.issues.pageInfo.endCursor;
+    }
+  };
+  const withSortValues = async (key, teamId, stateIds, issues) => {
+    if (!issues.length) return issues;
+    try {
+      const nodes = await allIssueNodes(key, ORDER_QUERY, { team: teamId, states: stateIds }, "Too many issues to sort");
+      const values = new Map(nodes.map((n) => [n.identifier, toSortValuesFromRawIssue(n)]));
+      return issues.map((i) => ({ ...i, ...values.get(i.key) }));
+    } catch {
+      return issues;
+    }
+  };
   return {
     async status() {
       if (!String(getSettings().apiKey ?? "").trim()) return { configured: false, error: NO_KEY };
@@ -19264,58 +19311,65 @@ function createLinearService(repo, getSettings) {
     mine: () => session(
       async (s) => fromRawListToInternalIssues(toArrayFromInternalJson(fromTextToInternalJson(await run(s, TOOLS.listIssues, { assignee: "me", includeArchived: false, limit: 30, orderBy: "updatedAt" }))))
     ).then((all) => all.filter((i) => !/^(done|completed|canceled|cancelled|duplicate)$/i.test(i.status))),
-    states: (team) => session(async (s) => (await scope(s, team, void 0)).states),
-    /** My issues in a team, one MCP query per selected state, each tagged with its state. */
-    board: (team, statesParam) => session(async (s) => {
-      const { team: t, selected } = await scope(s, team, statesParam);
-      const seen = /* @__PURE__ */ new Map();
-      for (const st of selected) {
-        let cursor;
-        for (let page = 0; ; page++) {
-          if (page === MAX_PAGES) throw new Error(`Too many issues in ${st.name} to load; pick fewer states`);
-          const data = jsonOf(await runScoped(s, TOOLS.listIssues, ["assignee", "team", "state"], {
-            assignee: "me",
-            team: t.key,
-            state: st.id,
-            includeArchived: false,
-            limit: 50,
-            orderBy: "updatedAt",
-            ...cursor ? { cursor } : {}
-          }), "issue list");
-          for (const i of fromRawListToInternalIssues(toArrayFromInternalJson(data))) {
-            if (!i.stateId && !i.statusType && !i.status) throw new Error(`Linear did not say which state ${i.key} is in`);
-            const other = i.stateId && i.stateId !== st.id || i.statusType && i.statusType !== st.type || i.status && i.status.toLowerCase() !== st.name.toLowerCase();
-            if (other) throw new Error(`Linear returned ${i.key} outside the state ${st.name}`);
-            if (seen.has(i.key)) continue;
-            seen.set(i.key, { ...i, status: st.name, statusType: st.type, stateId: st.id, team: i.team || t.key });
-          }
-          const next = toPageFromInternalJson(data);
-          if (!next.hasNextPage || !pick2(s, TOOLS.listIssues).properties.includes("cursor")) break;
-          cursor = next.cursor;
-        }
+    /** The team's states in the order Linear shows them. If positions cannot be read, they are ordered by type only. */
+    states: async (team) => {
+      const key = apiKey();
+      const { team: t, states } = await session((s) => scope(s, team, void 0));
+      try {
+        const data = await repo.graphql(key, STATE_POSITIONS_QUERY, { team: t.id });
+        return toOrderedStates(states, toPositionsFromRawStates(data.team?.states?.nodes));
+      } catch {
+        return toOrderedStates(states);
       }
-      return [...seen.values()];
-    }),
+    },
+    /** My issues in a team, one MCP query per selected state, each tagged with its state and Linear's sort values. */
+    board: async (team, statesParam) => {
+      const key = apiKey();
+      const { teamId, stateIds, issues } = await session(async (s) => {
+        const { team: t, selected } = await scope(s, team, statesParam);
+        const seen = /* @__PURE__ */ new Map();
+        for (const st of selected) {
+          let cursor;
+          for (let page = 0; ; page++) {
+            if (page === MAX_PAGES) throw new Error(`Too many issues in ${st.name} to load; pick fewer states`);
+            const data = jsonOf(await runScoped(s, TOOLS.listIssues, ["assignee", "team", "state"], {
+              assignee: "me",
+              team: t.key,
+              state: st.id,
+              includeArchived: false,
+              limit: 50,
+              orderBy: "updatedAt",
+              ...cursor ? { cursor } : {}
+            }), "issue list");
+            for (const i of fromRawListToInternalIssues(toArrayFromInternalJson(data))) {
+              if (!i.stateId && !i.statusType && !i.status) throw new Error(`Linear did not say which state ${i.key} is in`);
+              const other = i.stateId && i.stateId !== st.id || i.statusType && i.statusType !== st.type || i.status && i.status.toLowerCase() !== st.name.toLowerCase();
+              if (other) throw new Error(`Linear returned ${i.key} outside the state ${st.name}`);
+              if (seen.has(i.key)) continue;
+              seen.set(i.key, { ...i, status: st.name, statusType: st.type, stateId: st.id, team: i.team || t.key });
+            }
+            const next = toPageFromInternalJson(data);
+            if (!next.hasNextPage || !pick2(s, TOOLS.listIssues).properties.includes("cursor")) break;
+            cursor = next.cursor;
+          }
+        }
+        return { teamId: t.id, stateIds: selected.map((st) => st.id), issues: [...seen.values()] };
+      });
+      return withSortValues(key, teamId, stateIds, issues);
+    },
     /** PR / MR attachments of my issues in one batched GraphQL query (a few pages), keyed by issue key. */
     prs: async (team, statesParam) => {
       const key = apiKey();
       const { team: t, selected } = await session((s) => scope(s, team, statesParam));
       const out = {};
       if (!selected.length) return out;
-      let after = null;
-      for (let page = 0; ; page++) {
-        if (page === MAX_PAGES) throw new Error("Too many issues to look up PR links");
-        const data = await repo.graphql(key, PRS_QUERY, { team: t.id, states: selected.map((st) => st.id), after });
-        for (const n of data.issues.nodes) {
-          const prs = (n.attachments?.nodes ?? []).flatMap((a) => {
-            const p = fromRawAttachmentToInternalPr(a);
-            return p ? [p] : [];
-          });
-          const unique = prs.filter((p, i) => prs.findIndex((q) => q.url === p.url) === i);
-          if (n.identifier && unique.length) out[n.identifier] = unique;
-        }
-        if (!data.issues.pageInfo.hasNextPage || !data.issues.pageInfo.endCursor) break;
-        after = data.issues.pageInfo.endCursor;
+      for (const n of await allIssueNodes(key, PRS_QUERY, { team: t.id, states: selected.map((st) => st.id) }, "Too many issues to look up PR links")) {
+        const prs = (n.attachments?.nodes ?? []).flatMap((a) => {
+          const p = fromRawAttachmentToInternalPr(a);
+          return p ? [p] : [];
+        });
+        const unique = prs.filter((p, i) => prs.findIndex((q) => q.url === p.url) === i);
+        if (n.identifier && unique.length) out[n.identifier] = unique;
       }
       return out;
     },

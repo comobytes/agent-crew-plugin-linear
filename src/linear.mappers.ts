@@ -91,6 +91,32 @@ export const fromRawListToInternalStates = (nodes: unknown): LinearState[] =>
     return str(s.id) && str(s.name) ? [{ id: str(s.id), name: str(s.name), type: str(s.type).toLowerCase() || 'other' }] : [];
   });
 
+/** Linear's left-to-right order of state types; anything else goes last. */
+const STATE_TYPE_ORDER = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'];
+export const toStateTypeRank = (type: string): number => { const i = STATE_TYPE_ORDER.indexOf(type); return i < 0 ? STATE_TYPE_ORDER.length : i; };
+
+/** State positions by id, from a GraphQL `team.states.nodes` list. */
+export const toPositionsFromRawStates = (nodes: unknown): Map<string, number> =>
+  new Map((Array.isArray(nodes) ? nodes : []).flatMap((n): [string, number][] => {
+    const s = obj(n);
+    return str(s.id) && typeof s.position === 'number' ? [[str(s.id), s.position]] : [];
+  }));
+
+/** By state type, then by Linear's position. States without a position keep their given order, after the others of their type. */
+export const toOrderedStates = (states: LinearState[], positions: Map<string, number> = new Map()): LinearState[] => {
+  const at = (s: LinearState) => positions.get(s.id) ?? Number.MAX_VALUE;
+  return [...states].sort((a, b) => toStateTypeRank(a.type) - toStateTypeRank(b.type) || at(a) - at(b));
+};
+
+export type SortValues = Pick<LinearIssue, 'priorityValue' | 'sortOrder' | 'prioritySortOrder'>;
+
+/** The sort values of a GraphQL issue node; undefined unless all three are numbers. */
+export const toSortValuesFromRawIssue = (raw: unknown): SortValues | undefined => {
+  const { priority, sortOrder, prioritySortOrder } = obj(raw);
+  return typeof priority === 'number' && typeof sortOrder === 'number' && typeof prioritySortOrder === 'number'
+    ? { priorityValue: priority, sortOrder, prioritySortOrder } : undefined;
+};
+
 /** The paging info of a list answer, when the tool reports any. */
 export const toPageFromInternalJson = (data: unknown): { hasNextPage: boolean; cursor?: string } => {
   const o = obj(data);
