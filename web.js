@@ -252,7 +252,12 @@ function toVisibleTriage(issues, source, sort) {
   return issues.filter((i) => source === null || i.source === source).sort((a, b) => sort === "newest" ? since(b) === since(a) ? 0 : since(b) - since(a) || 0 : sort === "priority" ? byPriority(a) - byPriority(b) || since(a) - since(b) : since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1);
 }
 var countPastSla = (issues, now) => issues.filter((i) => toSlaLevel(i, now) === "breached").length;
-var toSkillDraft = (i, skill) => ({ ...toDraftFromInternalIssue(i), problem: `/${skill} ${i.key}` });
+function toSkillDraft(i, skill) {
+  const draft = toDraftFromInternalIssue(i);
+  return { ...draft, problem: `/${skill} ${i.key}
+
+${draft.problem}` };
+}
 async function saveTriageHidden(pluginId, send = fetch) {
   const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ showTriage: false }) });
   if (res.ok) return;
