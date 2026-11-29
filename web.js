@@ -54,10 +54,10 @@ var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
 // src/board.ts
-function groupIssuesByState(issues, states) {
+function groupIssuesByState(issues, states, selected = []) {
   const columns = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
-    return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
+    return list.length || selected.includes(s.id) ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
   const known = new Set(states.map((s) => s.id));
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
@@ -415,7 +415,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
   useEffect(() => {
     onCount?.(issues ? issues.length : null);
   }, [issues, onCount]);
-  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
+  const columns = issues ? groupIssuesByState(sortIssues(issues, sort), states, selected ?? []) : [];
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
@@ -503,7 +503,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
       notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
       error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: retry, children: "Retry" }) }),
       !error && issues === null && /* @__PURE__ */ jsx(LoadingColumns, { team: team ?? readTeam() ?? defaultTeam, onRetry: retry }),
-      !error && issues?.length === 0 && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
+      !error && issues?.length === 0 && !columns.length && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
       !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
         /* @__PURE__ */ jsxs("div", { className: "lb-col-h", children: [
           /* @__PURE__ */ jsxs("span", { children: [
