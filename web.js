@@ -569,12 +569,10 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
 // src/TriageView.tsx
 const __shared_react_jsx_runtime_10 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_10;
-var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
 var SLA_COLOR = { none: void 0, ok: void 0, near: "#d48806", breached: "#cf1322" };
-var Row = ({ issue, now, selected, skill, ctx, onSelect, onRun }) => {
+var Row = ({ issue, now, selected, ctx, onSelect, onRun }) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
-  const others = SKILLS.filter((s) => s !== skill && (s !== "sentry-issue-triage" || issue.source === "sentry"));
   return /* @__PURE__ */ jsxs3(Flex3, { gap: 12, align: "flex-start", onClick: onSelect, style: { padding: 8, cursor: "pointer", border: "1px solid rgba(128,128,128,.3)", borderRadius: 6, background: selected ? "rgba(128,128,128,.12)" : void 0 }, children: [
     /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 2, style: { flex: 1, minWidth: 0 }, children: [
       /* @__PURE__ */ jsxs3(Flex3, { gap: 8, wrap: true, align: "center", children: [
@@ -598,8 +596,8 @@ var Row = ({ issue, now, selected, skill, ctx, onSelect, onRun }) => {
         Dropdown.Button,
         {
           size: "small",
-          onClick: () => onRun(skill),
-          menu: { items: [...others.map((s) => ({ key: s, label: s })), { key: "__task", label: "start a task instead" }], onClick: ({ key }) => key === "__task" ? ctx.newTask?.(toDraftFromInternalIssue(issue)) : onRun(key) },
+          onClick: onRun,
+          menu: { items: [{ key: "task", label: "start a task instead" }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) },
           children: "\u26A1 triage"
         }
       ),
@@ -655,8 +653,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
     const id = setInterval(() => setNow(Date.now()), 15e3);
     return () => clearInterval(id);
   }, []);
-  const run = (issue, name) => {
-    if (ctx.newTask) ctx.newTask(toSkillDraft(issue, name));
+  const run = (issue) => {
+    if (ctx.newTask) ctx.newTask(toSkillDraft(issue, skill));
     else setNotice("This version of Agent Crew cannot open New Task from a plugin tab. Update the app.");
   };
   const issues = data?.issues ?? [];
@@ -706,7 +704,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
         /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", style: { fontSize: 12 }, children: "\u{1F512} everyone's \xB7 not only mine" })
       ] }),
       /* @__PURE__ */ jsxs3(Flex3, { gap: 12, align: "flex-start", wrap: true, children: [
-        /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 8, style: { flex: 1, minWidth: 280 }, children: visible.map((i) => /* @__PURE__ */ jsx3(Row, { issue: i, now, selected: i.key === selected, skill, ctx, onSelect: () => setSelected(i.key), onRun: (s) => run(i, s) }, i.key)) }),
+        /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 8, style: { flex: 1, minWidth: 280 }, children: visible.map((i) => /* @__PURE__ */ jsx3(Row, { issue: i, now, selected: i.key === selected, ctx, onSelect: () => setSelected(i.key), onRun: () => run(i) }, i.key)) }),
         current && /* @__PURE__ */ jsx3(Detail, { issue: current, ctx })
       ] })
     ] }))
