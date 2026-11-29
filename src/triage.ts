@@ -48,8 +48,11 @@ export function toVisibleTriage(issues: TriageIssue[], source: TriageSource | nu
 
 export const countPastSla = (issues: TriageIssue[], now: number): number => issues.filter((i) => toSlaLevel(i, now) === 'breached').length;
 
-/** New Task for running a skill on the issue: the problem is the skill call with the issue key. */
-export const toSkillDraft = (i: LinearIssue, skill: string): NewTaskDraft => ({ ...toDraftFromInternalIssue(i), problem: `/${skill} ${i.key}` });
+/** New Task for running a skill on the issue: the skill call with the issue key, then the same ticket text as Start Task. */
+export function toSkillDraft(i: LinearIssue, skill: string): NewTaskDraft {
+  const draft = toDraftFromInternalIssue(i);
+  return { ...draft, problem: `/${skill} ${i.key}\n\n${draft.problem}` };
+}
 
 /**
  * Turns off the "Show the triage view" setting. The SDK lets a plugin read its settings but not save them, so this calls the
