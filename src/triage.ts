@@ -42,7 +42,7 @@ export function toVisibleTriage(issues: TriageIssue[], source: TriageSource | nu
   const byPriority = (i: TriageIssue) => PRIORITY_RANK[i.priority] ?? 5;
   return issues.filter((i) => source === null || i.source === source).sort((a, b) =>
     sort === 'newest' ? (since(b) === since(a) ? 0 : since(b) - since(a) || 0)
-    : sort === 'priority' ? byPriority(a) - byPriority(b) || since(a) - since(b)
+      : sort === 'priority' ? byPriority(a) - byPriority(b) || since(a) - since(b)
     : (since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1));
 }
 

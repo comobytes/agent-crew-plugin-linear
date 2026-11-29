@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
+import styled from 'styled-components';
 import { FilterPills } from './FilterPills';
 import { IconButton } from './IconButton';
 import { pickTeam, readTeam, saveTeam, toDraftFromInternalIssue } from './board';
@@ -12,48 +13,166 @@ import { TriageOff } from './TriageOff';
 
 const SLA_COLOR = { none: undefined, ok: undefined, near: 'var(--ac-warn)', breached: 'var(--ac-bad)' } as const;
 
-const Row = ({ issue, now, selected, ctx, onSelect, onRun }: {
-  issue: TriageIssue; now: number; selected: boolean; ctx: WebPluginContext; onSelect: () => void; onRun: () => void;
-}) => {
+const RowBox = styled(Flex)<{ $selected: boolean }>`
+  padding: 8px;
+  cursor: pointer;
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius-card, 8px);
+  background: ${({ $selected }) => ($selected ? 'rgba(128,128,128,.12)' : 'transparent')};
+`;
+
+const RowText = styled(Flex)`
+  flex: 1;
+  min-width: 0;
+`;
+
+const SmallText = styled(Typography.Text)`
+  && { font-size: 12px; }
+`;
+
+const Waiting = styled.span<{ $level: keyof typeof SLA_COLOR }>`
+  color: ${({ $level }) => SLA_COLOR[$level] ?? 'inherit'};
+  font-size: 12px;
+`;
+
+const SmallLink = styled.a`
+  font-size: 12px;
+`;
+
+const DetailBox = styled(Flex)`
+  flex: 0 0 340px;
+  min-width: 0;
+`;
+
+const DetailTitle = styled(Typography.Title)`
+  && { margin: 0; }
+`;
+
+const Description = styled(Typography.Paragraph)`
+  && { white-space: pre-wrap; margin: 0; }
+`;
+
+const TeamSelect = styled(Select<string>)`
+  && { width: 220px; }
+`;
+
+const List = styled(Flex)`
+  flex: 1;
+  min-width: 280px;
+`;
+
+type RowProps = { issue: TriageIssue; now: number; selected: boolean; ctx: WebPluginContext; onSelect: () => void; onRun: () => void };
+
+const Row = ({ issue, now, selected, ctx, onSelect, onRun }: RowProps) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
   return (
-    <Flex gap={12} align="flex-start" onClick={onSelect} style={{ padding: 8, cursor: 'pointer', border: '1px solid var(--ac-line)', borderRadius: 'var(--ac-radius-card, 8px)', background: selected ? 'rgba(128,128,128,.12)' : undefined }}>
-      <Flex vertical gap={2} style={{ flex: 1, minWidth: 0 }}>
-        <Flex gap={8} wrap align="center"><Typography.Text type="secondary">{issue.priority}</Typography.Text><b>{issue.key}</b><span>{issue.title}</span></Flex>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>via {SOURCE_LABELS[issue.source]}{issue.sourceDetail ? ` · ${issue.sourceDetail}` : ''}{issue.reporter ? ` · ${issue.reporter}` : ''}</Typography.Text>
-      </Flex>
-      <Flex vertical gap={4} align="flex-end" onClick={(e) => e.stopPropagation()}>
-        <span style={{ color: SLA_COLOR[level], fontSize: 12 }}>{level === 'breached' ? '⚑ ' : ''}{waiting}</span>
+    <RowBox
+      gap={12}
+      align="flex-start"
+      onClick={onSelect}
+      $selected={selected}
+    >
+      <RowText
+        vertical
+        gap={2}
+      >
+        <Flex
+          gap={8}
+          wrap
+          align="center"
+        >
+          <Typography.Text type="secondary">{issue.priority}</Typography.Text><b>{issue.key}</b><span>{issue.title}</span>
+        </Flex>
+        <SmallText type="secondary">via {SOURCE_LABELS[issue.source]}{issue.sourceDetail ? ` · ${issue.sourceDetail}` : ''}{issue.reporter ? ` · ${issue.reporter}` : ''}</SmallText>
+      </RowText>
+      <Flex
+        vertical
+        gap={4}
+        align="flex-end"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Waiting $level={level}>{level === 'breached' ? '⚑ ' : ''}{waiting}</Waiting>
         <Space.Compact>
-          <Button size="small" onClick={onRun}>⚡ triage</Button>
-          <Dropdown trigger={['click']} menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}>
-            <IconButton size={24} label={`More actions for ${issue.key}`} icon={<span aria-hidden="true">▾</span>} />
+          <Button
+            size="small"
+            onClick={onRun}
+          >
+            ⚡ triage
+          </Button>
+          <Dropdown
+            trigger={['click']}
+            menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}
+          >
+            <IconButton
+              size={24}
+              label={`More actions for ${issue.key}`}
+              icon={<span aria-hidden="true">▾</span>}
+            />
           </Dropdown>
         </Space.Compact>
-        {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>accept in Linear ↗</a>}
+        {issue.url && (
+          <SmallLink
+            href={issue.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            accept in Linear ↗
+          </SmallLink>
+        )}
       </Flex>
-    </Flex>
+    </RowBox>
   );
 };
 
-const Detail = ({ issue, ctx }: { issue: TriageIssue; ctx: WebPluginContext }) => (
-  <Flex vertical gap={8} style={{ flex: '0 0 340px', minWidth: 0 }}>
-    <Typography.Title level={5} style={{ margin: 0 }}>{issue.key} · {issue.title}</Typography.Title>
+type DetailProps = { issue: TriageIssue; ctx: WebPluginContext };
+
+const Detail = ({ issue, ctx }: DetailProps) => (
+  <DetailBox
+    vertical
+    gap={8}
+  >
+    <DetailTitle level={5}>{issue.key} · {issue.title}</DetailTitle>
     <Typography.Text type="secondary">via {SOURCE_LABELS[issue.source]}{issue.reporter ? ` · ${issue.reporter}` : ''} · waiting {toWaitingText(toWaitingSince(issue), Date.now())}</Typography.Text>
-    {issue.description && <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{issue.description}</Typography.Paragraph>}
-    <Flex gap={8} wrap>
-      <Button size="small" type="primary" disabled={!ctx.newTask} onClick={() => ctx.newTask?.(toDraftFromInternalIssue(issue))}>Start task</Button>
-      {issue.url && <Button size="small" href={issue.url} target="_blank">accept in Linear ↗</Button>}
+    {issue.description && <Description>{issue.description}</Description>}
+    <Flex
+      gap={8}
+      wrap
+    >
+      <Button
+        size="small"
+        type="primary"
+        disabled={!ctx.newTask}
+        onClick={() => ctx.newTask?.(toDraftFromInternalIssue(issue))}
+      >
+        Start task
+      </Button>
+      {issue.url && (
+        <Button
+          size="small"
+          href={issue.url}
+          target="_blank"
+        >
+          accept in Linear ↗
+        </Button>
+      )}
     </Flex>
-    <Typography.Text type="secondary" style={{ fontSize: 12 }}>The plugin is read-only: accept, decline, assign and merge happen in Linear.</Typography.Text>
-  </Flex>
+    <SmallText type="secondary">The plugin is read-only: accept, decline, assign and merge happen in Linear.</SmallText>
+  </DetailBox>
 );
 
+type TriageViewProps = {
+  ctx: WebPluginContext;
+  teams: LinearTeam[];
+  defaultTeam?: string;
+  skill: string;
+  reloadKey: number;
+  onCount: (n: number | null) => void;
+  onHide: () => Promise<void>;
+};
+
 /** The team's Triage inbox: filters, a row action that opens New Task with a triage skill, and the issue's detail. */
-export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }: {
-  ctx: WebPluginContext; teams: LinearTeam[]; defaultTeam?: string; skill: string; reloadKey: number; onCount: (n: number | null) => void; onHide: () => Promise<void>;
-}) => {
+export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }: TriageViewProps) => {
   const [team, setTeam] = useState<string | undefined>(() => pickTeam(teams, readTeam(), defaultTeam));
   const [data, setData] = useState<TriageList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,18 +206,72 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
   const current = issues.find((i) => i.key === selected);
   const past = countPastSla(issues, now);
 
+  const selectTeam = (k: string) => {
+    saveTeam(k);
+    setTeam(k);
+    setSource(null);
+    setSelected(null);
+  };
+
   return (
-    <Flex vertical gap={12}>
-      <Flex gap={8} align="center" wrap>
-        <Typography.Text type="secondary" code>$ linear issues --team {team ?? ''} --state triage</Typography.Text>
-        <Select style={{ width: 220 }} value={team} onChange={(k: string) => { saveTeam(k); setTeam(k); setSource(null); setSelected(null); }} options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))} />
-        <Button size="small" onClick={() => void load()}>Refresh</Button>
+    <Flex
+      vertical
+      gap={12}
+    >
+      <Flex
+        gap={8}
+        align="center"
+        wrap
+      >
+        <Typography.Text
+          type="secondary"
+          code
+        >
+          $ linear issues --team {team ?? ''} --state triage
+        </Typography.Text>
+        <TeamSelect
+          value={team}
+          onChange={selectTeam}
+          options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
+        />
+        <Button
+          size="small"
+          onClick={() => void load()}
+        >
+          Refresh
+        </Button>
       </Flex>
-      {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
-      {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={() => void load()}>Retry</Button>} />}
+      {notice && (
+        <Alert
+          type="info"
+          showIcon
+          closable
+          message={notice}
+          onClose={() => setNotice(null)}
+        />
+      )}
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message={error}
+          action={(
+            <Button
+              size="small"
+              onClick={() => void load()}
+            >
+              Retry
+            </Button>
+          )}
+        />
+      )}
       {!error && !data && <Skeleton active />}
       {data && !data.triageEnabled && (
-        <TriageOff teamName={teams.find((t) => t.key === team)?.name ?? team ?? ''} settingsUrl={data.settingsUrl} onHide={onHide} />
+        <TriageOff
+          teamName={teams.find((t) => t.key === team)?.name ?? team ?? ''}
+          settingsUrl={data.settingsUrl}
+          onHide={onHide}
+        />
       )}
       {data?.triageEnabled && (issues.length === 0 ? <Empty description="Nothing waiting in triage" /> : (
         <>
@@ -108,7 +281,11 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
             message={`${issues.length} issue${issues.length === 1 ? '' : 's'} waiting in ${team}'s triage${past ? ` · ${past} past its SLA` : ''}`}
             description="Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
           />
-          <Flex gap={6} wrap align="center">
+          <Flex
+            gap={6}
+            wrap
+            align="center"
+          >
             <FilterPills
               label="Show sources"
               options={[
@@ -116,14 +293,41 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
                 ...toSourceCounts(issues).map((c) => ({ key: c.source, label: SOURCE_LABELS[c.source], count: c.count, on: source === c.source, onSelect: () => setSource(c.source) })),
               ]}
             />
-            <Select size="small" value={sort} onChange={setSort} options={[{ value: 'oldest', label: 'oldest first' }, { value: 'newest', label: 'newest first' }, { value: 'priority', label: 'priority' }]} />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>🔒 everyone's · not only mine</Typography.Text>
+            <Select
+              size="small"
+              value={sort}
+              onChange={setSort}
+              options={[{ value: 'oldest', label: 'oldest first' }, { value: 'newest', label: 'newest first' }, { value: 'priority', label: 'priority' }]}
+            />
+            <SmallText type="secondary">🔒 everyone's · not only mine</SmallText>
           </Flex>
-          <Flex gap={12} align="flex-start" wrap>
-            <Flex vertical gap={8} style={{ flex: 1, minWidth: 280 }}>
-              {visible.map((i) => <Row key={i.key} issue={i} now={now} selected={i.key === selected} ctx={ctx} onSelect={() => setSelected(i.key)} onRun={() => run(i)} />)}
-            </Flex>
-            {current && <Detail issue={current} ctx={ctx} />}
+          <Flex
+            gap={12}
+            align="flex-start"
+            wrap
+          >
+            <List
+              vertical
+              gap={8}
+            >
+              {visible.map((i) => (
+                <Row
+                  key={i.key}
+                  issue={i}
+                  now={now}
+                  selected={i.key === selected}
+                  ctx={ctx}
+                  onSelect={() => setSelected(i.key)}
+                  onRun={() => run(i)}
+                />
+              ))}
+            </List>
+            {current && (
+              <Detail
+                issue={current}
+                ctx={ctx}
+              />
+            )}
           </Flex>
         </>
       ))}

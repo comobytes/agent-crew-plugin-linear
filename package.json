@@ -6,7 +6,8 @@
     "build": "agent-crew-plugin build .",
     "watch": "agent-crew-plugin build . --watch",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js src"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +24,7 @@
     "@types/react": "^19.3.3",
     "antd": "^6.7.2",
     "react": "^19.3.1",
+    "styled-components": "^6.7.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

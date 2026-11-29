@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AutoComplete, Button, Card, Flex, Segmented, Skeleton, Tag, Typography } from 'antd';
 import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@comobytes/agent-crew-sdk/web';
+import styled from 'styled-components';
 import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
@@ -8,6 +9,37 @@ import { TriageView } from './TriageView';
 import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
 import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
+
+const LinkedRow = styled(Flex)`
+  margin-bottom: 12px;
+`;
+
+const Picker = styled.div`
+  margin-bottom: 12px;
+`;
+
+const TicketInput = styled(AutoComplete<string>)`
+  && { flex: 1; }
+`;
+
+const ViewSwitch = styled(Segmented<LinearView>)`
+  && { align-self: flex-start; }
+`;
+
+const TriageCount = styled.span<{ $waiting: boolean }>`
+  color: ${({ $waiting }) => ($waiting ? 'var(--ac-warn)' : 'inherit')};
+`;
+
+const TabCard = styled(Card)`
+  && { background: transparent; }
+  && > .linear-tab-head {
+    border-bottom: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+`;
 
 /** Start a task from a Linear ticket: pick one of yours or paste a key / URL. */
 const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
@@ -42,16 +74,23 @@ const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
   if (!status) return null;
   if (!status.configured) return <Typography.Paragraph type="secondary">Linear: {status.error ?? 'not set up'}</Typography.Paragraph>;
   if (linked) return (
-    <Flex gap={8} align="center" style={{ marginBottom: 12 }}>
+    <LinkedRow
+      gap={8}
+      align="center"
+    >
       <Typography.Text type="secondary">Linked to Linear ticket</Typography.Text>
-      <Tag closable onClose={onClear}>{linked}</Tag>
-    </Flex>
+      <Tag
+        closable
+        onClose={onClear}
+      >
+        {linked}
+      </Tag>
+    </LinkedRow>
   );
   return (
-    <div style={{ marginBottom: 12 }}>
+    <Picker>
       <Flex gap={8}>
-        <AutoComplete
-          style={{ flex: 1 }}
+        <TicketInput
           value={text}
           onChange={setText}
           onSelect={(v: string) => void load(v)}
@@ -61,15 +100,23 @@ const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
           disabled={busy}
           popupMatchSelectWidth
         />
-        <Button loading={busy} disabled={!text.trim()} onClick={() => void load(text.trim())}>Load</Button>
+        <Button
+          loading={busy}
+          disabled={!text.trim()}
+          onClick={() => void load(text.trim())}
+        >
+          Load
+        </Button>
       </Flex>
       {error && <Typography.Text type="secondary">{error}</Typography.Text>}
-    </div>
+    </Picker>
   );
 };
 
+type TabProps = { ctx: WebPluginContext };
+
 /** The tab: the tickets assigned to you, as a board, and the triage list. */
-const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
+const Tab = ({ ctx }: TabProps) => {
   // The last visit's teams and settings, so the tab can be drawn before Linear answers.
   const [cached] = useState(readTabCache);
   const [status, setStatus] = useState<LinearStatus | null>(null);
@@ -143,33 +190,108 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
 
   useEffect(() => { void refresh(false); return ctx.on('created', () => void refresh()); }, [ctx, refresh]);
 
+  const retryTeams = () => {
+    setTeamsError(null);
+    void refresh();
+  };
+
   // An unreachable Linear leaves the cached board up; the board shows its own error.
-  if (status && !status.configured && !teams.length) return <Card size="small" title="Linear"><Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text></Card>;
+  if (status && !status.configured && !teams.length) return (
+    <Card
+      size="small"
+      title="Linear"
+    >
+      <Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text>
+    </Card>
+  );
+
+  const title = config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status?.viewer ? ` · ${status.viewer}` : ''}`;
+  const refreshButton = (
+    <Button
+      size="small"
+      onClick={() => void refresh()}
+    >
+      Refresh
+    </Button>
+  );
+  const retryButton = (
+    <Button
+      size="small"
+      onClick={retryTeams}
+    >
+      Retry
+    </Button>
+  );
+  const myLabel = `my issues${mineCount === null ? '' : ` · ${mineCount}`}`;
+  const triageLabel = <span>triage{triageCount === null ? '' : <TriageCount $waiting={triageCount > 0}> · {triageCount}</TriageCount>}</span>;
+
+  /** The view under the switch. Triage picks its team when it mounts, so it waits for the teams. */
+  const toView = () => {
+    if (!config.showTriage || view !== 'triage') return (
+      <LinearBoard
+        ctx={ctx}
+        teams={teams}
+        defaultTeam={defaultTeam}
+        reloadKey={reload}
+        onRetryTeams={() => void refresh()}
+        onCount={setMineCount}
+      />
+    );
+    if (!teams.length) return <Skeleton active />;
+    return (
+      <TriageView
+        ctx={ctx}
+        teams={teams}
+        defaultTeam={defaultTeam}
+        skill={config.defaultTriageSkill}
+        reloadKey={reload}
+        onCount={setTriageCount}
+        onHide={hideTriage}
+      />
+    );
+  };
+
+  const toBody = () => {
+    if (teamsError && !teams.length) return (
+      <Alert
+        type="error"
+        showIcon
+        message={teamsError}
+        action={retryButton}
+      />
+    );
+    if (!teams.length && teamsLoaded) return <Typography.Text type="secondary">No teams found in this workspace.</Typography.Text>;
+    return (
+      <Flex
+        vertical
+        gap={12}
+      >
+        {config.showTriage && (
+          <ViewSwitch
+            value={view}
+            onChange={choose}
+            options={[{ value: 'mine', label: myLabel }, { value: 'triage', label: triageLabel }]}
+          />
+        )}
+        {toView()}
+      </Flex>
+    );
+  };
+
   return (
-    <Flex vertical gap={12}>
-      <Card size="small" variant="borderless" style={{ background: 'transparent' }} styles={{ header: { borderBottom: 'none', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 400, opacity: 0.7 } }} title={config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status?.viewer ? ` · ${status.viewer}` : ''}`} extra={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
-        {teamsError && !teams.length ? <Alert type="error" showIcon message={teamsError} action={<Button size="small" onClick={() => { setTeamsError(null); void refresh(); }}>Retry</Button>} />
-          : teams.length || !teamsLoaded ? (
-            <Flex vertical gap={12}>
-              {config.showTriage && (
-                <Segmented
-                  style={{ alignSelf: 'flex-start' }}
-                  value={view}
-                  onChange={(v) => choose(v as LinearView)}
-                  options={[
-                    { value: 'mine', label: `my issues${mineCount === null ? '' : ` · ${mineCount}`}` },
-                    { value: 'triage', label: <span>triage{triageCount === null ? '' : <span style={{ color: triageCount > 0 ? 'var(--ac-warn)' : undefined }}> · {triageCount}</span>}</span> },
-                  ]}
-                />
-              )}
-              {config.showTriage && view === 'triage'
-                // Triage picks its team when it mounts, so it waits for the teams.
-                ? !teams.length ? <Skeleton active /> : <TriageView ctx={ctx} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} onHide={hideTriage} />
-                : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onRetryTeams={() => void refresh()} onCount={setMineCount} />}
-            </Flex>
-          )
-          : <Typography.Text type="secondary">No teams found in this workspace.</Typography.Text>}
-      </Card>
+    <Flex
+      vertical
+      gap={12}
+    >
+      <TabCard
+        size="small"
+        variant="borderless"
+        classNames={{ header: 'linear-tab-head' }}
+        title={title}
+        extra={refreshButton}
+      >
+        {toBody()}
+      </TabCard>
     </Flex>
   );
 };

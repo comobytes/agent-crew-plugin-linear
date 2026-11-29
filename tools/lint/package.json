@@ -1,0 +1,16 @@
+{
+  "name": "agent-crew-plugin-linear-lint",
+  "private": true,
+  "description": "ESLint toolchain, isolated because typescript-eslint needs the TypeScript 6 API while the plugin builds with TypeScript 7",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@stylistic/eslint-plugin": "^5.0.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^16.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2"
+  }
+}
