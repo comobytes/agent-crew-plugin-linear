@@ -153,11 +153,12 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
             <Flex vertical gap={12}>
               {config.showTriage && (
                 <Segmented
+                  style={{ alignSelf: 'flex-start' }}
                   value={view}
                   onChange={(v) => choose(v as LinearView)}
                   options={[
                     { value: 'mine', label: `my issues${mineCount === null ? '' : ` · ${mineCount}`}` },
-                    { value: 'triage', label: <span>triage{triageCount === null ? '' : <span style={{ color: triageCount > 0 ? '#d48806' : undefined }}> · {triageCount}</span>}</span> },
+                    { value: 'triage', label: <span>triage{triageCount === null ? '' : <span style={{ color: triageCount > 0 ? 'var(--ac-warn)' : undefined }}> · {triageCount}</span>}</span> },
                   ]}
                 />
               )}

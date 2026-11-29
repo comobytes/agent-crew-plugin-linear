@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
+import { FilterPills } from './FilterPills';
+import { IconButton } from './IconButton';
 import { pickTeam, readTeam, saveTeam, toDraftFromInternalIssue } from './board';
 import type { LinearTeam, TriageIssue, TriageList, TriageSource } from './linear.types';
 import {
@@ -8,7 +10,7 @@ import {
 } from './triage';
 import { TriageOff } from './TriageOff';
 
-const SLA_COLOR = { none: undefined, ok: undefined, near: '#d48806', breached: '#cf1322' } as const;
+const SLA_COLOR = { none: undefined, ok: undefined, near: 'var(--ac-warn)', breached: 'var(--ac-bad)' } as const;
 
 const Row = ({ issue, now, selected, ctx, onSelect, onRun }: {
   issue: TriageIssue; now: number; selected: boolean; ctx: WebPluginContext; onSelect: () => void; onRun: () => void;
@@ -16,18 +18,19 @@ const Row = ({ issue, now, selected, ctx, onSelect, onRun }: {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
   return (
-    <Flex gap={12} align="flex-start" onClick={onSelect} style={{ padding: 8, cursor: 'pointer', border: '1px solid rgba(128,128,128,.3)', borderRadius: 6, background: selected ? 'rgba(128,128,128,.12)' : undefined }}>
+    <Flex gap={12} align="flex-start" onClick={onSelect} style={{ padding: 8, cursor: 'pointer', border: '1px solid var(--ac-line)', borderRadius: 'var(--ac-radius-card, 8px)', background: selected ? 'rgba(128,128,128,.12)' : undefined }}>
       <Flex vertical gap={2} style={{ flex: 1, minWidth: 0 }}>
         <Flex gap={8} wrap align="center"><Typography.Text type="secondary">{issue.priority}</Typography.Text><b>{issue.key}</b><span>{issue.title}</span></Flex>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>via {SOURCE_LABELS[issue.source]}{issue.sourceDetail ? ` · ${issue.sourceDetail}` : ''}{issue.reporter ? ` · ${issue.reporter}` : ''}</Typography.Text>
       </Flex>
       <Flex vertical gap={4} align="flex-end" onClick={(e) => e.stopPropagation()}>
         <span style={{ color: SLA_COLOR[level], fontSize: 12 }}>{level === 'breached' ? '⚑ ' : ''}{waiting}</span>
-        <Dropdown.Button
-          size="small"
-          onClick={onRun}
-          menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}
-        >⚡ triage</Dropdown.Button>
+        <Space.Compact>
+          <Button size="small" onClick={onRun}>⚡ triage</Button>
+          <Dropdown trigger={['click']} menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}>
+            <IconButton size={24} label={`More actions for ${issue.key}`} icon={<span aria-hidden="true">▾</span>} />
+          </Dropdown>
+        </Space.Compact>
         {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>accept in Linear ↗</a>}
       </Flex>
     </Flex>
@@ -106,8 +109,13 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
             description="Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
           />
           <Flex gap={6} wrap align="center">
-            <Tag.CheckableTag checked={source === null} onChange={() => setSource(null)}>all {issues.length}</Tag.CheckableTag>
-            {toSourceCounts(issues).map((c) => <Tag.CheckableTag key={c.source} checked={source === c.source} onChange={() => setSource(c.source)}>{SOURCE_LABELS[c.source]} {c.count}</Tag.CheckableTag>)}
+            <FilterPills
+              label="Show sources"
+              options={[
+                { key: 'all', label: 'all', count: issues.length, on: source === null, onSelect: () => setSource(null) },
+                ...toSourceCounts(issues).map((c) => ({ key: c.source, label: SOURCE_LABELS[c.source], count: c.count, on: source === c.source, onSelect: () => setSource(c.source) })),
+              ]}
+            />
             <Select size="small" value={sort} onChange={setSort} options={[{ value: 'oldest', label: 'oldest first' }, { value: 'newest', label: 'newest first' }, { value: 'priority', label: 'priority' }]} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>🔒 everyone's · not only mine</Typography.Text>
           </Flex>
