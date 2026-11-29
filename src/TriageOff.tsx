@@ -1,26 +1,12 @@
 import { useState } from 'react';
-import { Alert, Button, Flex, Typography } from 'antd';
-import styled from 'styled-components';
-
-const Panel = styled(Flex)`
-  padding: 32px 16px;
-  text-align: center;
-  border: 1px dashed var(--ac-lineStrong);
-  border-radius: var(--ac-radius-card, 8px);
-`;
-
-const Heading = styled(Typography.Title)`
-  && { margin: 0; }
-`;
-
-const Explanation = styled(Typography.Text)`
-  && { max-width: 420px; }
-`;
+import { Alert, Button, Flex } from 'antd';
+import { ButtonGroup } from '@comobytes/agent-crew-ui/ButtonGroup';
+import { EmptyState } from '@comobytes/agent-crew-ui/EmptyState';
 
 const Icon = () => (
   <svg
-    width="28"
-    height="28"
+    width="24"
+    height="24"
     viewBox="0 0 24 24"
     fill="none"
     stroke="var(--ac-warn)"
@@ -50,35 +36,34 @@ export const TriageOff = ({ teamName, settingsUrl, onHide }: TriageOffProps) => 
     try { await onHide(); } catch (e) { setError((e as Error).message); setSaving(false); }
   };
   return (
-    <Panel
+    <Flex
       vertical
       gap={12}
-      align="center"
     >
-      <Icon />
-      <Heading level={5}>Triage is off for {teamName}</Heading>
-      <Explanation type="secondary">Turn it on in Linear (team settings → Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them.</Explanation>
-      <Flex
-        gap={8}
-        wrap
-        justify="center"
-      >
-        {settingsUrl && (
-          <Button
-            href={settingsUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            open team settings ↗
-          </Button>
+      <EmptyState
+        icon={<Icon />}
+        title={`Triage is off for ${teamName}`}
+        help="Turn it on in Linear (team settings → Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them."
+        action={(
+          <ButtonGroup>
+            {settingsUrl && (
+              <Button
+                href={settingsUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                open team settings ↗
+              </Button>
+            )}
+            <Button
+              loading={saving}
+              onClick={() => void hide()}
+            >
+              hide the triage view
+            </Button>
+          </ButtonGroup>
         )}
-        <Button
-          loading={saving}
-          onClick={() => void hide()}
-        >
-          hide the triage view
-        </Button>
-      </Flex>
+      />
       {error && (
         <Alert
           type="error"
@@ -86,6 +71,6 @@ export const TriageOff = ({ teamName, settingsUrl, onHide }: TriageOffProps) => 
           message={error}
         />
       )}
-    </Panel>
+    </Flex>
   );
 };

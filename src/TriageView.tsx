@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import styled from 'styled-components';
-import { FilterPills } from './FilterPills';
-import { IconButton } from './IconButton';
+import { FilterPills } from '@comobytes/agent-crew-ui/FilterPills';
+import { IconButton } from '@comobytes/agent-crew-ui/IconButton';
 import { pickTeam, readTeam, saveTeam, toDraftFromInternalIssue } from './board';
 import type { LinearTeam, TriageIssue, TriageList, TriageSource } from './linear.types';
 import {
@@ -288,9 +288,11 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
           >
             <FilterPills
               label="Show sources"
+              value={source ?? 'all'}
+              onChange={(v) => setSource(v === 'all' ? null : v)}
               options={[
-                { key: 'all', label: 'all', count: issues.length, on: source === null, onSelect: () => setSource(null) },
-                ...toSourceCounts(issues).map((c) => ({ key: c.source, label: SOURCE_LABELS[c.source], count: c.count, on: source === c.source, onSelect: () => setSource(c.source) })),
+                { value: 'all' as const, label: 'all', count: issues.length },
+                ...toSourceCounts(issues).map((c) => ({ value: c.source, label: SOURCE_LABELS[c.source], count: c.count })),
               ]}
             />
             <Select
