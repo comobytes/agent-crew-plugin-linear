@@ -47,3 +47,4 @@ Written against [`@comobytes/agent-crew-sdk`](https://www.npmjs.com/package/@com
 
 - `npm run build` (or `npm run watch`) bundles `src/server.ts` into `server.mjs` and `src/web.tsx` into `web.js`. Commit both: **Install from Git** uses the built files.
 - `npm test` (node test runner via tsx) and `npm run typecheck`.
+- `npm run lint`, after `npm ci --prefix tools/lint` once. The rules are a copy of the Agent Crew app's, in their own package because typescript-eslint needs the TypeScript 6 API. Styling goes through styled-components or AntD props, never inline `style`.

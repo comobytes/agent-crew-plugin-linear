@@ -11,5 +11,10 @@ type IconButtonProps = Omit<ButtonProps, 'size' | 'icon' | 'children' | 'shape' 
 
 /** The app's IconButton: a square button with only an icon. Passes the rest through, so a Dropdown can wrap it. */
 export const IconButton = ({ label, icon, size = 32, ...rest }: IconButtonProps) => (
-  <Button {...rest} size={size === 24 ? 'small' : 'middle'} icon={icon} aria-label={label} />
+  <Button
+    {...rest}
+    size={size === 24 ? 'small' : 'middle'}
+    icon={icon}
+    aria-label={label}
+  />
 );
