@@ -57,6 +57,44 @@ test('/issues without a team stays the flat list of my open issues', async () =>
   assert.equal(calls[0]!.args.team, undefined);
 });
 
+test('/states orders states by type, then by the position set in Linear', async () => {
+  const list = [
+    { id: 's-rev', name: 'In Review', type: 'started' }, { id: 's-done', name: 'Done', type: 'completed' },
+    { id: 's-prog', name: 'In Progress', type: 'started' }, { id: 's-todo', name: 'Todo', type: 'unstarted' },
+  ];
+  const { call, gqlCalls } = setup({
+    answer: (n, a) => (n === 'list_issue_statuses' ? list : answer(n, a)),
+    graphql: () => ({ team: { states: { nodes: [{ id: 's-rev', position: 1002 }, { id: 's-done', position: 3 }, { id: 's-prog', position: 2 }, { id: 's-todo', position: 1 }] } } }),
+  });
+  const out = (await call('GET /states', 'team=AGE')) as { states: { name: string }[] };
+  assert.deepEqual(out.states.map((s) => s.name), ['Todo', 'In Progress', 'In Review', 'Done']);
+  assert.deepEqual(gqlCalls[0]!.variables, { team: 't1' });
+});
+
+test('/states still answers, ordered by type, when the positions cannot be read', async () => {
+  const list = [{ id: 's-done', name: 'Done', type: 'completed' }, { id: 's-todo', name: 'Todo', type: 'unstarted' }];
+  const { call } = setup({ answer: (n, a) => (n === 'list_issue_statuses' ? list : answer(n, a)), graphql: () => { throw new Error('Linear rate limit reached'); } });
+  const out = (await call('GET /states', 'team=AGE')) as { states: { name: string }[] };
+  assert.deepEqual(out.states.map((s) => s.name), ['Todo', 'Done']);
+});
+
+test('/issues with a team adds Linear\'s sort values, following pagination', async () => {
+  const node = (n: number) => ({ identifier: `AGE-${n}`, priority: 2, sortOrder: n * 10, prioritySortOrder: -n });
+  const { call, gqlCalls } = setup({
+    graphql: (_k, _q, v) => (v.after ? { issues: { nodes: [node(2), node(3)], pageInfo: { hasNextPage: false } } } : { issues: { nodes: [node(1)], pageInfo: { hasNextPage: true, endCursor: 'p2' } } }),
+  });
+  const out = (await call('GET /issues', 'team=AGE&states=s-todo,s-prog')) as { issues: { key: string; priorityValue: number; sortOrder: number; prioritySortOrder: number }[] };
+  assert.deepEqual(out.issues.map((i) => [i.key, i.priorityValue, i.sortOrder, i.prioritySortOrder]), [['AGE-1', 2, 10, -1], ['AGE-2', 2, 20, -2], ['AGE-3', 2, 30, -3]]);
+  assert.deepEqual(gqlCalls.map((c) => c.variables), [{ team: 't1', states: ['s-todo', 's-prog'], after: null }, { team: 't1', states: ['s-todo', 's-prog'], after: 'p2' }]);
+});
+
+test('/issues still lists the board when the sort values cannot be read', async () => {
+  const { call } = setup({ graphql: () => { throw new Error('Linear rate limit reached'); } });
+  const out = (await call('GET /issues', 'team=AGE&states=s-todo')) as { issues: Record<string, unknown>[] };
+  assert.deepEqual(out.issues.map((i) => i.key), ['AGE-1', 'AGE-2']);
+  assert.ok(out.issues.every((i) => !('sortOrder' in i)));
+});
+
 test('/issues with a team lists only my issues per chosen state, paginated, tagged and de-duplicated', async () => {
   const { call, calls } = setup();
   const out = (await call('GET /issues', 'team=AGE&states=s-todo,s-prog')) as { issues: { key: string; status: string; statusType: string; stateId: string; labels: string[]; priority: string }[] };

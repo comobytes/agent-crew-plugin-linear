@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Flex, Select, Tag } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@agent-crew/plugin-sdk/web';
-import { groupIssuesByState, pickTeam, readTeam, saveTeam, setPendingDraft, toDraftFromInternalIssue, toPrText } from './board';
+import {
+  groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
+} from './board';
 import { boardCache } from './boardCache';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
@@ -114,6 +116,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
   const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [sort, setSort] = useState(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
   const firstReload = useRef(reloadKey);
   const opened = useRef<string | undefined>(undefined);
@@ -145,7 +148,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   // Without teams there is no team to reload yet, so ask for the teams again.
   const retry = () => { if (team) void loader.refresh(); else onRetryTeams(); };
   useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return (
@@ -170,6 +173,15 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
           />
           {synced && <span className="lb-prompt" aria-live="polite">synced {synced === 'just now' ? synced : `${synced} ago`}{refreshing ? ' · refreshing…' : ''}</span>}
           <button type="button" className="lb-btn" onClick={retry}>↻ refresh</button>
+        </Flex>
+        <Flex gap={8} align="center" wrap justify="flex-end" role="group" aria-label="Sort cards">
+          {sort !== 'updated' && !hasSortValues(issues ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
+          <span className="lb-prompt">sort</span>
+          {SORTS.map((s) => (
+            <button key={s} type="button" aria-pressed={sort === s} className={`lb-chip${sort === s ? ' on' : ''}`} onClick={() => { saveSort(s); setSort(s); }}>
+              {s === 'updated' ? 'last updated' : s}
+            </button>
+          ))}
         </Flex>
         {!!states.length && (
           <Flex className="lb-bar" gap={8} wrap align="center">

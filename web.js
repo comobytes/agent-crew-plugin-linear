@@ -42,17 +42,20 @@ var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 ${i.description}` : ""}${i.url ? `
 
 Ticket: ${i.url}` : ""}`;
+var STATE_TYPE_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+var toStateTypeRank = (type) => {
+  const i = STATE_TYPE_ORDER.indexOf(type);
+  return i < 0 ? STATE_TYPE_ORDER.length : i;
+};
+var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
+  const at = (s) => positions.get(s.id) ?? Number.MAX_VALUE;
+  return [...states].sort((a, b) => toStateTypeRank(a.type) - toStateTypeRank(b.type) || at(a) - at(b));
+};
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
 // ../../../.agent-crew/worktrees/agent-crew-plugin-linear-20261129-4dd096/src/board.ts
-var COLUMN_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
 function groupIssuesByState(issues, states) {
-  const rank = (type) => {
-    const i = COLUMN_ORDER.indexOf(type);
-    return i < 0 ? COLUMN_ORDER.length : i;
-  };
-  const ordered = states.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.type) - rank(b.s.type) || a.i - b.i).map((x) => x.s);
-  const columns = ordered.flatMap((s) => {
+  const columns = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
     return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
@@ -60,6 +63,30 @@ function groupIssuesByState(issues, states) {
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
   return rest.length ? [...columns, { id: "other", type: "other", title: "Other", issues: rest }] : columns;
 }
+var SORTS = ["priority", "manual", "updated"];
+var hasSortValues = (issues) => issues.every((i) => i.sortOrder !== void 0);
+var priorityRank = (i) => i.priorityValue === void 0 ? 6 : i.priorityValue || 5;
+var ascending = (a = Number.MAX_VALUE, b = Number.MAX_VALUE) => a === b ? 0 : a < b ? -1 : 1;
+function sortIssues(issues, sort) {
+  if (sort === "updated") return [...issues];
+  if (sort === "manual") return [...issues].sort((a, b) => ascending(a.sortOrder, b.sortOrder));
+  return [...issues].sort((a, b) => priorityRank(a) - priorityRank(b) || ascending(a.prioritySortOrder, b.prioritySortOrder));
+}
+var SORT_KEY = "linear.board.sort";
+var readSort = () => {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORTS.find((s) => s === v) ?? "priority";
+  } catch {
+    return "priority";
+  }
+};
+var saveSort = (v) => {
+  try {
+    localStorage.setItem(SORT_KEY, v);
+  } catch {
+  }
+};
 var toDraftFromInternalIssue = (i) => ({
   title: `${i.key}: ${i.title}`,
   problem: toProblemFromInternalIssue(i),
@@ -344,6 +371,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
   const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
   const [notice, setNotice] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  const [sort, setSort] = useState(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
   const firstReload = useRef(reloadKey);
   const opened = useRef(void 0);
@@ -384,7 +412,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
   useEffect(() => {
     onCount?.(issues ? issues.length : null);
   }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
@@ -431,6 +459,14 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
           refreshing ? " \xB7 refreshing\u2026" : ""
         ] }),
         /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: retry, children: "\u21BB refresh" })
+      ] }),
+      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", role: "group", "aria-label": "Sort cards", children: [
+        sort !== "updated" && !hasSortValues(issues ?? []) && /* @__PURE__ */ jsx("span", { className: "lb-prompt", style: { color: "var(--lb-warn)" }, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
+        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "sort" }),
+        SORTS.map((s) => /* @__PURE__ */ jsx("button", { type: "button", "aria-pressed": sort === s, className: `lb-chip${sort === s ? " on" : ""}`, onClick: () => {
+          saveSort(s);
+          setSort(s);
+        }, children: s === "updated" ? "last updated" : s }, s))
       ] }),
       !!states.length && /* @__PURE__ */ jsxs(Flex, { className: "lb-bar", gap: 8, wrap: true, align: "center", children: [
         /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "state" }),
