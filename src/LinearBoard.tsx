@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Flex, Select, Skeleton, Tag } from 'antd';
+import { Alert, Button, Empty, Flex, Select, Tag } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
-import { groupIssuesByState, pickTeam, readTeam, saveTeam, setPendingDraft, toDraftFromInternalIssue, toPrText } from './board';
+import {
+  groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
+} from './board';
+import { boardCache } from './boardCache';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
+import { toWaitingText } from './triage';
 
 const PR_COLORS: Record<string, string> = { open: 'green', draft: 'default', merged: 'purple', closed: 'red' };
 
@@ -34,6 +38,11 @@ const CSS = `
 .lb-start:hover{background:#0f2a1c}
 .lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
 .lb-btn:hover{border-color:var(--lb-accent)}
+.lb-sk{height:116px;display:flex;flex-direction:column;gap:11px}
+.lb-sk i{display:block;height:10px;border-radius:4px;background:var(--lb-line);animation:lb-pulse 1.4s ease-in-out infinite}
+.lb-sk i:last-child{height:26px;width:80px;align-self:flex-end}
+@keyframes lb-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.lb-sk i{animation:none}}
 .lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 `;
 
@@ -65,21 +74,63 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: { issue: LinearIssue; prs
   </div>
 );
 
-/** My issues in one team, by workflow state, with PR links and a Start task button. */
-export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { ctx: WebPluginContext; defaultTeam?: string; teams: LinearTeam[]; reloadKey: number; onCount?: (n: number | null) => void }) => {
-  const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
-  const [notice, setNotice] = useState<string | null>(null);
-  const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard), [ctx]);
-  const firstReload = useRef(reloadKey);
+const SLOW_MS = 10_000;
 
+/** The loading panel: two placeholder columns, and after 10 s a way to try again. */
+const LoadingColumns = ({ team, onRetry }: { team?: string; onRetry: () => void }) => {
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setSlow(false);
+    const id = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(id);
+  }, [attempt]);
+  return (
+    <Flex vertical gap={12} role="status">
+      <Flex gap={14} align="flex-start" style={{ overflowX: 'auto' }} aria-hidden>
+        {[{ type: 'backlog', title: 'Backlog' }, { type: 'unstarted', title: 'Todo' }].map((c) => (
+          <div key={c.type} className="lb-col">
+            <Flex vertical gap={10}>
+              <div className="lb-col-h"><span><span style={{ color: STATE_DOT[c.type] }}>○</span> {c.title}</span></div>
+              {[0, 1].map((n) => <div key={n} className="lb-card lb-sk"><i style={{ width: '40%' }} /><i style={{ width: '90%' }} /><i style={{ width: '70%' }} /><i /></div>)}
+            </Flex>
+          </div>
+        ))}
+      </Flex>
+      <div className="lb-prompt">$ fetching issues{team ? ` for ${team}` : ''}</div>
+      {slow && (
+        <Flex gap={10} align="center" wrap>
+          <span style={{ color: 'var(--lb-warn)', fontSize: 12 }}>This is taking longer than 10 s.</span>
+          <button type="button" className="lb-btn" onClick={() => { setAttempt((n) => n + 1); onRetry(); }}>↻ retry</button>
+        </Flex>
+      )}
+    </Flex>
+  );
+};
+
+/** My issues in one team, by workflow state, with PR links and a Start task button. */
+export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }: { ctx: WebPluginContext; defaultTeam?: string; teams: LinearTeam[]; reloadKey: number; onRetryTeams: () => void; onCount?: (n: number | null) => void }) => {
+  const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [sort, setSort] = useState(readSort);
+  const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
+  const firstReload = useRef(reloadKey);
+  const opened = useRef<string | undefined>(undefined);
+
+  useEffect(() => () => { opened.current = undefined; loader.dispose(); }, [loader]);
+
+  // The teams may arrive after the board is on screen. A refreshed list must not reset it, unless its team is gone.
+  useEffect(() => {
+    if (opened.current && teams.some((t) => t.key === opened.current)) return;
     const first = pickTeam(teams, readTeam(), defaultTeam);
-    if (first) void loader.selectTeam(first);
-    return () => loader.dispose();
-    // Only on mount: a refreshed teams list must not reset the board.
-  }, [loader]);
+    if (!first) return;
+    opened.current = first;
+    void loader.open(first);
+  }, [loader, teams]);
 
   useEffect(() => { if (reloadKey !== firstReload.current) void loader.refresh(); }, [loader, reloadKey]);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
 
   const start = (issue: LinearIssue) => {
     const draft = toDraftFromInternalIssue(issue);
@@ -88,9 +139,12 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
     setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
   };
 
-  const { team, states, selected, issues, prs, prsFailed, error } = board;
+  const { team, states, selected, issues, prs, prsFailed, error, refreshing, syncedAt } = board;
+  const synced = syncedAt === undefined ? '' : toWaitingText(syncedAt, Math.max(now, syncedAt));
+  // Without teams there is no team to reload yet, so ask for the teams again.
+  const retry = () => { if (team) void loader.refresh(); else onRetryTeams(); };
   useEffect(() => { onCount?.(issues ? issues.length : null); }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
   const teamName = teams.find((t) => t.key === team)?.name;
   const count = issues?.length;
   return (
@@ -108,12 +162,22 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
           <Select
             style={{ width: 220 }}
             value={team}
-            onChange={(k: string) => { saveTeam(k); void loader.selectTeam(k); }}
+            onChange={(k: string) => { saveTeam(k); opened.current = k; void loader.selectTeam(k); }}
             options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
             placeholder="Team"
             aria-label={teamName ? `Team ${teamName}` : 'Team'}
           />
-          <button type="button" className="lb-btn" onClick={() => void loader.refresh()}>↻ refresh</button>
+          {synced && <span className="lb-prompt" aria-live="polite">synced {synced === 'just now' ? synced : `${synced} ago`}{refreshing ? ' · refreshing…' : ''}</span>}
+          <button type="button" className="lb-btn" onClick={retry}>↻ refresh</button>
+        </Flex>
+        <Flex gap={8} align="center" wrap justify="flex-end" role="group" aria-label="Sort cards">
+          {sort !== 'updated' && !hasSortValues(issues ?? []) && <span className="lb-prompt" style={{ color: 'var(--lb-warn)' }}>Linear’s order is unavailable for some cards; try refresh</span>}
+          <span className="lb-prompt">sort</span>
+          {SORTS.map((s) => (
+            <button key={s} type="button" aria-pressed={sort === s} className={`lb-chip${sort === s ? ' on' : ''}`} onClick={() => { saveSort(s); setSort(s); }}>
+              {s === 'updated' ? 'last updated' : s}
+            </button>
+          ))}
         </Flex>
         {!!states.length && (
           <Flex className="lb-bar" gap={8} wrap align="center">
@@ -138,10 +202,10 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }: { c
           </Flex>
         )}
         {notice && <Alert type="info" showIcon closable message={notice} onClose={() => setNotice(null)} />}
-        {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={() => void loader.refresh()}>Retry</Button>} />}
-        {!error && issues === null && <Skeleton active />}
+        {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={retry}>Retry</Button>} />}
+        {!error && issues === null && <LoadingColumns team={team ?? readTeam() ?? defaultTeam} onRetry={retry} />}
         {!error && issues?.length === 0 && <Empty description="No issues assigned to you in these states" />}
-        {!error && !!columns.length && (
+        {!!columns.length && (
           <Flex gap={14} align="flex-start" style={{ overflowX: 'auto', paddingBottom: 8 }}>
             {columns.map((c) => (
               <div key={c.id} className="lb-col">

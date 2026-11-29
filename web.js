@@ -1,11 +1,40 @@
 // src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback: useCallback2, useEffect: useEffect3, useState: useState3 } = __shared_react_0;
+const { useCallback: useCallback2, useEffect: useEffect3, useRef: useRef2, useState: useState3 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, AutoComplete, Button: Button3, Card, Flex: Flex3, Segmented, Tag: Tag3, Typography: Typography2 } = __shared_antd_1;
+const { Alert: Alert3, AutoComplete, Button: Button3, Card, Flex: Flex3, Segmented, Skeleton: Skeleton2, Tag: Tag3, Typography: Typography2 } = __shared_antd_1;
 
 // node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
+
+// src/boardCache.ts
+var PREFIX = "linear.cache.";
+var read = (key, valid) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREFIX + key) ?? "null");
+    return v && valid(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+var write = (key, v) => {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(v));
+  } catch {
+  }
+};
+var boardCache = {
+  read: (team) => read(`board.${team}`, (v) => [v.states, v.selected, v.issues].every(Array.isArray) && !!v.prs && typeof v.syncedAt === "number"),
+  write: (team, v) => write(`board.${team}`, v)
+};
+var readTabCache = () => read("tab", (v) => Array.isArray(v.teams));
+var saveTabCache = (v) => write("tab", v);
+var clearCache = () => {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+  } catch {
+  }
+};
 
 // src/linear.mappers.ts
 var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
@@ -13,17 +42,20 @@ var toProblemFromInternalIssue = (i) => `${i.key}: ${i.title}${i.description ? `
 ${i.description}` : ""}${i.url ? `
 
 Ticket: ${i.url}` : ""}`;
+var STATE_TYPE_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
+var toStateTypeRank = (type) => {
+  const i = STATE_TYPE_ORDER.indexOf(type);
+  return i < 0 ? STATE_TYPE_ORDER.length : i;
+};
+var toOrderedStates = (states, positions = /* @__PURE__ */ new Map()) => {
+  const at = (s) => positions.get(s.id) ?? Number.MAX_VALUE;
+  return [...states].sort((a, b) => toStateTypeRank(a.type) - toStateTypeRank(b.type) || at(a) - at(b));
+};
 var toDefaultStateIds = (states) => states.filter((s) => s.type !== "completed" && s.type !== "canceled" && !/^duplicate$/i.test(s.name)).map((s) => s.id);
 
 // src/board.ts
-var COLUMN_ORDER = ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
 function groupIssuesByState(issues, states) {
-  const rank = (type) => {
-    const i = COLUMN_ORDER.indexOf(type);
-    return i < 0 ? COLUMN_ORDER.length : i;
-  };
-  const ordered = states.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.type) - rank(b.s.type) || a.i - b.i).map((x) => x.s);
-  const columns = ordered.flatMap((s) => {
+  const columns = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
     return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
@@ -31,6 +63,30 @@ function groupIssuesByState(issues, states) {
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
   return rest.length ? [...columns, { id: "other", type: "other", title: "Other", issues: rest }] : columns;
 }
+var SORTS = ["priority", "manual", "updated"];
+var hasSortValues = (issues) => issues.every((i) => i.sortOrder !== void 0);
+var priorityRank = (i) => i.priorityValue === void 0 ? 6 : i.priorityValue || 5;
+var ascending = (a = Number.MAX_VALUE, b = Number.MAX_VALUE) => a === b ? 0 : a < b ? -1 : 1;
+function sortIssues(issues, sort) {
+  if (sort === "updated") return [...issues];
+  if (sort === "manual") return [...issues].sort((a, b) => ascending(a.sortOrder, b.sortOrder));
+  return [...issues].sort((a, b) => priorityRank(a) - priorityRank(b) || ascending(a.prioritySortOrder, b.prioritySortOrder));
+}
+var SORT_KEY = "linear.board.sort";
+var readSort = () => {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORTS.find((s) => s === v) ?? "priority";
+  } catch {
+    return "priority";
+  }
+};
+var saveSort = (v) => {
+  try {
+    localStorage.setItem(SORT_KEY, v);
+  } catch {
+  }
+};
 var toDraftFromInternalIssue = (i) => ({
   title: `${i.key}: ${i.title}`,
   problem: toProblemFromInternalIssue(i),
@@ -71,11 +127,11 @@ var saveTeam = (key) => {
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert, Button, Empty, Flex, Select, Skeleton, Tag } = __shared_antd_3;
+const { Alert, Button, Empty, Flex, Select, Tag } = __shared_antd_3;
 
 // src/boardLoader.ts
-var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null };
-function createBoardLoader(api, onChange) {
+var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false };
+function createBoardLoader(api, onChange, cache) {
   let state = EMPTY;
   let run = 0;
   let disposed = false;
@@ -83,38 +139,55 @@ function createBoardLoader(api, onChange) {
     state = { ...state, ...patch };
     if (!disposed) onChange(state);
   };
+  const save = () => {
+    const { team, states, selected, issues, prs, syncedAt } = state;
+    if (team && selected && issues && syncedAt !== void 0) cache?.write(team, { states, selected, issues, prs, syncedAt });
+  };
   async function loadIssues() {
     const mine = ++run;
     const { team, selected } = state;
     if (!team || !selected) return;
     const qs = `team=${encodeURIComponent(team)}&states=${encodeURIComponent(selected.join(","))}`;
-    set({ issues: null, error: null, prs: {}, prsFailed: false });
+    set({ error: null, prsFailed: false, refreshing: true });
     let issues;
     try {
       issues = (await api(`/issues?${qs}`)).issues;
     } catch (e) {
-      if (mine === run) set({ error: e.message });
+      if (mine === run) set({ error: e.message, refreshing: false });
       return;
     }
     if (mine !== run) return;
-    set({ issues });
+    set({ issues, syncedAt: Date.now(), refreshing: false, ...issues.length ? {} : { prs: {} } });
+    save();
     if (!issues.length) return;
     try {
       const { prs } = await api(`/prs?${qs}`);
-      if (mine === run) set({ prs });
+      if (mine !== run) return;
+      set({ prs });
+      save();
     } catch {
-      if (mine === run) set({ prsFailed: true });
+      if (mine === run) set({ prs: {}, prsFailed: true });
     }
   }
-  async function loadTeam(team, keepSelection) {
+  async function loadTeam(team, shown) {
     const mine = ++run;
-    const keep = keepSelection && state.team === team ? state.selected : null;
-    set({ team, states: keep ? state.states : [], selected: keep, issues: null, error: null, prs: {}, prsFailed: false });
+    const keep = shown?.selected ?? null;
+    set({
+      team,
+      states: keep ? shown.states : [],
+      selected: keep,
+      issues: shown?.issues ?? null,
+      prs: shown?.prs ?? {},
+      syncedAt: shown?.syncedAt,
+      error: null,
+      prsFailed: false,
+      refreshing: true
+    });
     let states;
     try {
       states = (await api(`/states?team=${encodeURIComponent(team)}`)).states;
     } catch (e) {
-      if (mine === run) set({ error: e.message });
+      if (mine === run) set({ error: e.message, refreshing: false });
       return;
     }
     if (mine !== run) return;
@@ -122,198 +195,29 @@ function createBoardLoader(api, onChange) {
     return loadIssues();
   }
   return {
-    /** Starts (or restarts) the board; also un-mutes a loader that React's StrictMode disposed and mounted again. */
+    /** First show of a team: its cached list appears at once and is refreshed behind. */
+    open: (team) => {
+      disposed = false;
+      return loadTeam(team, cache?.read(team) ?? null);
+    },
+    /** The user picked a team: starts from its default states. Also un-mutes a loader that React's StrictMode disposed. */
     selectTeam: (team) => {
       disposed = false;
-      return loadTeam(team, false);
+      return loadTeam(team, null);
     },
-    /** Reloads states and issues of the current team; the chips stay as they are. */
-    refresh: () => state.team ? loadTeam(state.team, true) : Promise.resolve(),
+    /** Reloads states and issues of the current team; the list and chips stay as they are. */
+    refresh: () => state.team ? loadTeam(state.team, state) : Promise.resolve(),
     setSelected(ids) {
-      set({ selected: ids });
+      set({ selected: ids, issues: null, prs: {}, syncedAt: void 0 });
       return loadIssues();
     },
-    /** Drops pending answers and silences updates until `selectTeam` is called again. */
+    /** Drops pending answers and silences updates until `open` or `selectTeam` is called again. */
     dispose() {
       disposed = true;
       run++;
     }
   };
 }
-
-// src/LinearBoard.tsx
-const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx, jsxs } = __shared_react_jsx_runtime_4;
-var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
-var CSS = `
-.lb{--lb-bg:#0b100e;--lb-card:#0e1512;--lb-line:#1d2925;--lb-fg:#e6efe9;--lb-dim:#7d8c85;--lb-accent:#3dff8f;--lb-warn:#f5a524;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
-.lb *{font-family:inherit}
-.lb-prompt{color:var(--lb-dim);font-size:12px}
-.lb-prompt b{color:var(--lb-fg);font-weight:400}
-.lb-title{font-size:30px;font-weight:700;margin:0;line-height:1.1}
-.lb-title i{color:var(--lb-accent);font-style:normal}
-.lb-bar{border:1px solid var(--lb-line);border-radius:8px;padding:10px 14px;background:var(--lb-card)}
-.lb-chip{cursor:pointer;user-select:none;border:1px solid var(--lb-line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--lb-dim);background:transparent;display:inline-flex;gap:6px;align-items:center}
-.lb-chip.on{border-color:#1f5a3c;color:var(--lb-fg);background:#0f2219}
-.lb-chip:hover{border-color:var(--lb-accent)}
-.lb-chip em{font-style:normal;font-size:11px;opacity:.7}
-.lb-col{border:1px solid var(--lb-line);border-radius:10px;padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
-.lb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
-.lb-col-h small{color:var(--lb-dim);font-size:10px;letter-spacing:.08em;font-weight:400}
-.lb-card{border:1px solid var(--lb-line);border-radius:8px;padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
-.lb-card:hover{border-color:#2b4a3b}
-.lb-key{color:var(--lb-dim);font-size:11px}
-.lb-key a{color:var(--lb-dim)}
-.lb-key a:hover{color:var(--lb-accent)}
-.lb-issue-title{font-size:13px;font-weight:700;line-height:1.35}
-.lb-label{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:4px;color:#c9a6ff;background:#1e1530;border:1px solid #3a2a5c}
-.lb-start{align-self:flex-end;font-size:12px;padding:3px 12px;border-radius:5px;border:1px solid var(--lb-accent);color:var(--lb-accent);background:transparent;cursor:pointer}
-.lb-start:hover{background:#0f2a1c}
-.lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
-.lb-btn:hover{border-color:var(--lb-accent)}
-.lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-`;
-var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
-var STATE_DOT = { triage: "#7d8c85", backlog: "#7d8c85", unstarted: "#e6efe9", started: "#f5a524", completed: "#3dff8f", canceled: "#7d8c85" };
-var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs("div", { className: "lb-card", children: [
-  /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", justify: "space-between", children: [
-    /* @__PURE__ */ jsxs("span", { className: "lb-key", children: [
-      issue.url ? /* @__PURE__ */ jsx("a", { href: issue.url, target: "_blank", rel: "noreferrer", children: issue.key }) : issue.key,
-      issue.priority ? ` \xB7 ${issue.priority}` : ""
-    ] }),
-    issue.url && /* @__PURE__ */ jsx("a", { className: "lb-key", href: issue.url, target: "_blank", rel: "noreferrer", "aria-label": `Open ${issue.key} in Linear`, children: "\u2197" })
-  ] }),
-  /* @__PURE__ */ jsx("div", { className: "lb-issue-title", children: issue.title }),
-  !!issue.labels?.length && /* @__PURE__ */ jsx(Flex, { gap: 4, wrap: true, children: issue.labels.map((l) => /* @__PURE__ */ jsx("span", { className: "lb-label", children: l }, l)) }),
-  (prs.length > 0 || prsFailed) && /* @__PURE__ */ jsxs(Flex, { gap: 6, wrap: true, align: "center", children: [
-    prs.map((pr) => /* @__PURE__ */ jsx("a", { href: pr.url, target: "_blank", rel: "noreferrer", children: /* @__PURE__ */ jsx(Tag, { color: pr.state ? PR_COLORS[pr.state] : void 0, style: { cursor: "pointer", margin: 0 }, children: toPrText(pr) }) }, pr.url)),
-    prsFailed && /* @__PURE__ */ jsx("span", { className: "lb-key", children: "PR links unavailable" })
-  ] }),
-  /* @__PURE__ */ jsx("div", { className: "lb-sep", children: /* @__PURE__ */ jsx("button", { type: "button", className: "lb-start", onClick: () => onStart(issue), children: "\u25B7 start task" }) })
-] });
-var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onCount }) => {
-  const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null });
-  const [notice, setNotice] = useState(null);
-  const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard), [ctx]);
-  const firstReload = useRef(reloadKey);
-  useEffect(() => {
-    const first = pickTeam(teams, readTeam(), defaultTeam);
-    if (first) void loader.selectTeam(first);
-    return () => loader.dispose();
-  }, [loader]);
-  useEffect(() => {
-    if (reloadKey !== firstReload.current) void loader.refresh();
-  }, [loader, reloadKey]);
-  const start = (issue) => {
-    const draft = toDraftFromInternalIssue(issue);
-    if (ctx.newTask) {
-      ctx.newTask(draft);
-      return;
-    }
-    setPendingDraft(draft);
-    setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
-  };
-  const { team, states, selected, issues, prs, prsFailed, error } = board;
-  useEffect(() => {
-    onCount?.(issues ? issues.length : null);
-  }, [issues, onCount]);
-  const columns = groupIssuesByState(issues ?? [], states);
-  const teamName = teams.find((t) => t.key === team)?.name;
-  const count = issues?.length;
-  return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
-    /* @__PURE__ */ jsx("style", { children: CSS }),
-    /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 16, children: [
-      /* @__PURE__ */ jsxs("div", { children: [
-        /* @__PURE__ */ jsxs("div", { className: "lb-prompt", children: [
-          "$ ",
-          /* @__PURE__ */ jsxs("b", { children: [
-            "linear issues --assignee me",
-            team ? ` --team ${team}` : ""
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxs(Flex, { gap: 12, align: "baseline", wrap: true, style: { marginTop: 6 }, children: [
-          /* @__PURE__ */ jsxs("h2", { className: "lb-title", children: [
-            "Linear",
-            /* @__PURE__ */ jsx("i", { children: "." })
-          ] }),
-          /* @__PURE__ */ jsxs("span", { className: "lb-prompt", style: { fontSize: 13 }, children: [
-            "my issues",
-            count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
-          ] })
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", children: [
-        /* @__PURE__ */ jsx(
-          Select,
-          {
-            style: { width: 220 },
-            value: team,
-            onChange: (k) => {
-              saveTeam(k);
-              void loader.selectTeam(k);
-            },
-            options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
-            placeholder: "Team",
-            "aria-label": teamName ? `Team ${teamName}` : "Team"
-          }
-        ),
-        /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: () => void loader.refresh(), children: "\u21BB refresh" })
-      ] }),
-      !!states.length && /* @__PURE__ */ jsxs(Flex, { className: "lb-bar", gap: 8, wrap: true, align: "center", children: [
-        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "state" }),
-        states.map((s) => {
-          const on = !!selected?.includes(s.id);
-          const n = columns.find((c) => c.id === s.id)?.issues.length;
-          return /* @__PURE__ */ jsxs(
-            "span",
-            {
-              role: "button",
-              tabIndex: 0,
-              "aria-pressed": on,
-              className: `lb-chip${on ? " on" : ""}`,
-              onClick: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id])),
-              onKeyDown: (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  e.currentTarget.click();
-                }
-              },
-              children: [
-                /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[s.type] ?? "#7d8c85" }, children: "\u25CF" }),
-                s.name,
-                on && n !== void 0 && /* @__PURE__ */ jsx("em", { children: n })
-              ]
-            },
-            s.id
-          );
-        })
-      ] }),
-      notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
-      error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: () => void loader.refresh(), children: "Retry" }) }),
-      !error && issues === null && /* @__PURE__ */ jsx(Skeleton, { active: true }),
-      !error && issues?.length === 0 && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
-      !error && !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
-        /* @__PURE__ */ jsxs("div", { className: "lb-col-h", children: [
-          /* @__PURE__ */ jsxs("span", { children: [
-            /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[c.type] ?? "#7d8c85" }, children: "\u25CF" }),
-            " ",
-            c.title,
-            " ",
-            /* @__PURE__ */ jsx("span", { className: "lb-key", children: c.issues.length })
-          ] }),
-          /* @__PURE__ */ jsx("small", { children: COLUMN_TAG[c.type] ?? "" })
-        ] }),
-        c.issues.map((i) => /* @__PURE__ */ jsx(IssueCard, { issue: i, prs: prs[i.key] ?? [], prsFailed, onStart: start }, i.key))
-      ] }) }, c.id)) })
-    ] })
-  ] });
-};
-
-// src/TriageView.tsx
-const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState2 } = __shared_react_5;
-const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography } = __shared_antd_6;
 
 // src/triage.ts
 var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
@@ -368,7 +272,252 @@ var saveView = (v) => {
   }
 };
 
+// src/LinearBoard.tsx
+const __shared_react_jsx_runtime_4 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx, jsxs } = __shared_react_jsx_runtime_4;
+var PR_COLORS = { open: "green", draft: "default", merged: "purple", closed: "red" };
+var CSS = `
+.lb{--lb-bg:#0b100e;--lb-card:#0e1512;--lb-line:#1d2925;--lb-fg:#e6efe9;--lb-dim:#7d8c85;--lb-accent:#3dff8f;--lb-warn:#f5a524;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--lb-fg)}
+.lb *{font-family:inherit}
+.lb-prompt{color:var(--lb-dim);font-size:12px}
+.lb-prompt b{color:var(--lb-fg);font-weight:400}
+.lb-title{font-size:30px;font-weight:700;margin:0;line-height:1.1}
+.lb-title i{color:var(--lb-accent);font-style:normal}
+.lb-bar{border:1px solid var(--lb-line);border-radius:8px;padding:10px 14px;background:var(--lb-card)}
+.lb-chip{cursor:pointer;user-select:none;border:1px solid var(--lb-line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--lb-dim);background:transparent;display:inline-flex;gap:6px;align-items:center}
+.lb-chip.on{border-color:#1f5a3c;color:var(--lb-fg);background:#0f2219}
+.lb-chip:hover{border-color:var(--lb-accent)}
+.lb-chip em{font-style:normal;font-size:11px;opacity:.7}
+.lb-col{border:1px solid var(--lb-line);border-radius:10px;padding:14px;background:var(--lb-bg);min-width:272px;flex:0 0 272px}
+.lb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.lb-col-h small{color:var(--lb-dim);font-size:10px;letter-spacing:.08em;font-weight:400}
+.lb-card{border:1px solid var(--lb-line);border-radius:8px;padding:12px;background:var(--lb-card);display:flex;flex-direction:column;gap:8px}
+.lb-card:hover{border-color:#2b4a3b}
+.lb-key{color:var(--lb-dim);font-size:11px}
+.lb-key a{color:var(--lb-dim)}
+.lb-key a:hover{color:var(--lb-accent)}
+.lb-issue-title{font-size:13px;font-weight:700;line-height:1.35}
+.lb-label{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:4px;color:#c9a6ff;background:#1e1530;border:1px solid #3a2a5c}
+.lb-start{align-self:flex-end;font-size:12px;padding:3px 12px;border-radius:5px;border:1px solid var(--lb-accent);color:var(--lb-accent);background:transparent;cursor:pointer}
+.lb-start:hover{background:#0f2a1c}
+.lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
+.lb-btn:hover{border-color:var(--lb-accent)}
+.lb-sk{height:116px;display:flex;flex-direction:column;gap:11px}
+.lb-sk i{display:block;height:10px;border-radius:4px;background:var(--lb-line);animation:lb-pulse 1.4s ease-in-out infinite}
+.lb-sk i:last-child{height:26px;width:80px;align-self:flex-end}
+@keyframes lb-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.lb-sk i{animation:none}}
+.lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+`;
+var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
+var STATE_DOT = { triage: "#7d8c85", backlog: "#7d8c85", unstarted: "#e6efe9", started: "#f5a524", completed: "#3dff8f", canceled: "#7d8c85" };
+var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs("div", { className: "lb-card", children: [
+  /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", justify: "space-between", children: [
+    /* @__PURE__ */ jsxs("span", { className: "lb-key", children: [
+      issue.url ? /* @__PURE__ */ jsx("a", { href: issue.url, target: "_blank", rel: "noreferrer", children: issue.key }) : issue.key,
+      issue.priority ? ` \xB7 ${issue.priority}` : ""
+    ] }),
+    issue.url && /* @__PURE__ */ jsx("a", { className: "lb-key", href: issue.url, target: "_blank", rel: "noreferrer", "aria-label": `Open ${issue.key} in Linear`, children: "\u2197" })
+  ] }),
+  /* @__PURE__ */ jsx("div", { className: "lb-issue-title", children: issue.title }),
+  !!issue.labels?.length && /* @__PURE__ */ jsx(Flex, { gap: 4, wrap: true, children: issue.labels.map((l) => /* @__PURE__ */ jsx("span", { className: "lb-label", children: l }, l)) }),
+  (prs.length > 0 || prsFailed) && /* @__PURE__ */ jsxs(Flex, { gap: 6, wrap: true, align: "center", children: [
+    prs.map((pr) => /* @__PURE__ */ jsx("a", { href: pr.url, target: "_blank", rel: "noreferrer", children: /* @__PURE__ */ jsx(Tag, { color: pr.state ? PR_COLORS[pr.state] : void 0, style: { cursor: "pointer", margin: 0 }, children: toPrText(pr) }) }, pr.url)),
+    prsFailed && /* @__PURE__ */ jsx("span", { className: "lb-key", children: "PR links unavailable" })
+  ] }),
+  /* @__PURE__ */ jsx("div", { className: "lb-sep", children: /* @__PURE__ */ jsx("button", { type: "button", className: "lb-start", onClick: () => onStart(issue), children: "\u25B7 start task" }) })
+] });
+var SLOW_MS = 1e4;
+var LoadingColumns = ({ team, onRetry }) => {
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setSlow(false);
+    const id = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(id);
+  }, [attempt]);
+  return /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 12, role: "status", children: [
+    /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto" }, "aria-hidden": true, children: [{ type: "backlog", title: "Backlog" }, { type: "unstarted", title: "Todo" }].map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
+      /* @__PURE__ */ jsx("div", { className: "lb-col-h", children: /* @__PURE__ */ jsxs("span", { children: [
+        /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[c.type] }, children: "\u25CB" }),
+        " ",
+        c.title
+      ] }) }),
+      [0, 1].map((n) => /* @__PURE__ */ jsxs("div", { className: "lb-card lb-sk", children: [
+        /* @__PURE__ */ jsx("i", { style: { width: "40%" } }),
+        /* @__PURE__ */ jsx("i", { style: { width: "90%" } }),
+        /* @__PURE__ */ jsx("i", { style: { width: "70%" } }),
+        /* @__PURE__ */ jsx("i", {})
+      ] }, n))
+    ] }) }, c.type)) }),
+    /* @__PURE__ */ jsxs("div", { className: "lb-prompt", children: [
+      "$ fetching issues",
+      team ? ` for ${team}` : ""
+    ] }),
+    slow && /* @__PURE__ */ jsxs(Flex, { gap: 10, align: "center", wrap: true, children: [
+      /* @__PURE__ */ jsx("span", { style: { color: "var(--lb-warn)", fontSize: 12 }, children: "This is taking longer than 10 s." }),
+      /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: () => {
+        setAttempt((n) => n + 1);
+        onRetry();
+      }, children: "\u21BB retry" })
+    ] })
+  ] });
+};
+var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }) => {
+  const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
+  const [notice, setNotice] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [sort, setSort] = useState(readSort);
+  const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
+  const firstReload = useRef(reloadKey);
+  const opened = useRef(void 0);
+  useEffect(() => () => {
+    opened.current = void 0;
+    loader.dispose();
+  }, [loader]);
+  useEffect(() => {
+    if (opened.current && teams.some((t) => t.key === opened.current)) return;
+    const first = pickTeam(teams, readTeam(), defaultTeam);
+    if (!first) return;
+    opened.current = first;
+    void loader.open(first);
+  }, [loader, teams]);
+  useEffect(() => {
+    if (reloadKey !== firstReload.current) void loader.refresh();
+  }, [loader, reloadKey]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 3e4);
+    return () => clearInterval(id);
+  }, []);
+  const start = (issue) => {
+    const draft = toDraftFromInternalIssue(issue);
+    if (ctx.newTask) {
+      ctx.newTask(draft);
+      return;
+    }
+    setPendingDraft(draft);
+    setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
+  };
+  const { team, states, selected, issues, prs, prsFailed, error, refreshing, syncedAt } = board;
+  const synced = syncedAt === void 0 ? "" : toWaitingText(syncedAt, Math.max(now, syncedAt));
+  const retry = () => {
+    if (team) void loader.refresh();
+    else onRetryTeams();
+  };
+  useEffect(() => {
+    onCount?.(issues ? issues.length : null);
+  }, [issues, onCount]);
+  const columns = groupIssuesByState(sortIssues(issues ?? [], sort), states);
+  const teamName = teams.find((t) => t.key === team)?.name;
+  const count = issues?.length;
+  return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
+    /* @__PURE__ */ jsx("style", { children: CSS }),
+    /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 16, children: [
+      /* @__PURE__ */ jsxs("div", { children: [
+        /* @__PURE__ */ jsxs("div", { className: "lb-prompt", children: [
+          "$ ",
+          /* @__PURE__ */ jsxs("b", { children: [
+            "linear issues --assignee me",
+            team ? ` --team ${team}` : ""
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs(Flex, { gap: 12, align: "baseline", wrap: true, style: { marginTop: 6 }, children: [
+          /* @__PURE__ */ jsxs("h2", { className: "lb-title", children: [
+            "Linear",
+            /* @__PURE__ */ jsx("i", { children: "." })
+          ] }),
+          /* @__PURE__ */ jsxs("span", { className: "lb-prompt", style: { fontSize: 13 }, children: [
+            "my issues",
+            count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", children: [
+        /* @__PURE__ */ jsx(
+          Select,
+          {
+            style: { width: 220 },
+            value: team,
+            onChange: (k) => {
+              saveTeam(k);
+              opened.current = k;
+              void loader.selectTeam(k);
+            },
+            options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
+            placeholder: "Team",
+            "aria-label": teamName ? `Team ${teamName}` : "Team"
+          }
+        ),
+        synced && /* @__PURE__ */ jsxs("span", { className: "lb-prompt", "aria-live": "polite", children: [
+          "synced ",
+          synced === "just now" ? synced : `${synced} ago`,
+          refreshing ? " \xB7 refreshing\u2026" : ""
+        ] }),
+        /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: retry, children: "\u21BB refresh" })
+      ] }),
+      /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", role: "group", "aria-label": "Sort cards", children: [
+        sort !== "updated" && !hasSortValues(issues ?? []) && /* @__PURE__ */ jsx("span", { className: "lb-prompt", style: { color: "var(--lb-warn)" }, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
+        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "sort" }),
+        SORTS.map((s) => /* @__PURE__ */ jsx("button", { type: "button", "aria-pressed": sort === s, className: `lb-chip${sort === s ? " on" : ""}`, onClick: () => {
+          saveSort(s);
+          setSort(s);
+        }, children: s === "updated" ? "last updated" : s }, s))
+      ] }),
+      !!states.length && /* @__PURE__ */ jsxs(Flex, { className: "lb-bar", gap: 8, wrap: true, align: "center", children: [
+        /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "state" }),
+        states.map((s) => {
+          const on = !!selected?.includes(s.id);
+          const n = columns.find((c) => c.id === s.id)?.issues.length;
+          return /* @__PURE__ */ jsxs(
+            "span",
+            {
+              role: "button",
+              tabIndex: 0,
+              "aria-pressed": on,
+              className: `lb-chip${on ? " on" : ""}`,
+              onClick: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id])),
+              onKeyDown: (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.currentTarget.click();
+                }
+              },
+              children: [
+                /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[s.type] ?? "#7d8c85" }, children: "\u25CF" }),
+                s.name,
+                on && n !== void 0 && /* @__PURE__ */ jsx("em", { children: n })
+              ]
+            },
+            s.id
+          );
+        })
+      ] }),
+      notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
+      error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: retry, children: "Retry" }) }),
+      !error && issues === null && /* @__PURE__ */ jsx(LoadingColumns, { team: team ?? readTeam() ?? defaultTeam, onRetry: retry }),
+      !error && issues?.length === 0 && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
+      !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
+        /* @__PURE__ */ jsxs("div", { className: "lb-col-h", children: [
+          /* @__PURE__ */ jsxs("span", { children: [
+            /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[c.type] ?? "#7d8c85" }, children: "\u25CF" }),
+            " ",
+            c.title,
+            " ",
+            /* @__PURE__ */ jsx("span", { className: "lb-key", children: c.issues.length })
+          ] }),
+          /* @__PURE__ */ jsx("small", { children: COLUMN_TAG[c.type] ?? "" })
+        ] }),
+        c.issues.map((i) => /* @__PURE__ */ jsx(IssueCard, { issue: i, prs: prs[i.key] ?? [], prsFailed, onStart: start }, i.key))
+      ] }) }, c.id)) })
+    ] })
+  ] });
+};
+
 // src/TriageView.tsx
+const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
+const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState2 } = __shared_react_5;
+const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert2, Button: Button2, Dropdown, Empty: Empty2, Flex: Flex2, Select: Select2, Skeleton, Tag: Tag2, Typography } = __shared_antd_6;
 const __shared_react_jsx_runtime_7 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_7;
 var SKILLS = ["triage-investigation", "product-loop", "sentry-issue-triage"];
@@ -504,7 +653,7 @@ ${draft.problem}` });
     ] }) : "\u26A1 triage starts right away in an empty folder, so a repository's skills are not available. Set the triage repository in the Linear plugin settings to use them." }),
     notice && /* @__PURE__ */ jsx2(Alert2, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
     error && /* @__PURE__ */ jsx2(Alert2, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx2(Button2, { size: "small", onClick: () => void load(), children: "Retry" }) }),
-    !error && !data && /* @__PURE__ */ jsx2(Skeleton2, { active: true }),
+    !error && !data && /* @__PURE__ */ jsx2(Skeleton, { active: true }),
     data && !data.triageEnabled && /* @__PURE__ */ jsx2(Empty2, { description: /* @__PURE__ */ jsxs2(Fragment, { children: [
       /* @__PURE__ */ jsxs2("b", { children: [
         "Triage is off for ",
@@ -610,13 +759,16 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
   ] });
 };
 var Tab = ({ ctx }) => {
+  const [cached] = useState3(readTabCache);
   const [status, setStatus] = useState3(null);
-  const [teams, setTeams] = useState3([]);
-  const [defaultTeam, setDefaultTeam] = useState3();
+  const [teams, setTeams] = useState3(cached?.teams ?? []);
+  const [teamsLoaded, setTeamsLoaded] = useState3(false);
+  const [defaultTeam, setDefaultTeam] = useState3(cached?.defaultTeam);
   const [reload, setReload] = useState3(0);
   const [teamsError, setTeamsError] = useState3(null);
+  const latest = useRef2(0);
   const [view, setView] = useState3(readView);
-  const [config, setConfig] = useState3({ defaultTriageSkill: "triage-investigation", triageRepoPath: "", showTriage: true });
+  const [config, setConfig] = useState3(cached?.config ?? { defaultTriageSkill: "triage-investigation", triageRepoPath: "", showTriage: true });
   const [mineCount, setMineCount] = useState3(null);
   const [triageCount, setTriageCount] = useState3(null);
   const choose = useCallback2((v) => {
@@ -640,32 +792,54 @@ var Tab = ({ ctx }) => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [choose]);
-  const refresh = useCallback2(async () => {
+  const refresh = useCallback2(async (reloadViews = true) => {
+    const mine = ++latest.current;
+    const reloadNow = () => {
+      if (reloadViews) setReload((n) => n + 1);
+    };
     const s = await ctx.api("/status").catch((e) => ({ configured: false, error: e.message }));
+    if (mine !== latest.current) return;
     setStatus(s);
-    if (!s.configured) return;
+    if (!s.configured) {
+      if (/api key/i.test(s.error ?? "")) {
+        clearCache();
+        setTeams([]);
+      } else reloadNow();
+      return;
+    }
     let t;
     try {
       t = await ctx.api("/teams");
-      setTeamsError(null);
     } catch (e) {
+      if (mine !== latest.current) return;
       setTeamsError(e.message);
+      reloadNow();
       return;
     }
+    if (mine !== latest.current) return;
+    setTeamsError(null);
     setTeams(t.teams);
+    setTeamsLoaded(true);
     setDefaultTeam(t.defaultTeam);
-    setReload((n) => n + 1);
-    ctx.api("/config").then(setConfig).catch(() => void 0);
+    reloadNow();
+    const remember = (c) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, config: c });
+    remember(readTabCache()?.config);
+    ctx.api("/config").then((c) => {
+      setConfig(c);
+      remember(c);
+    }).catch(() => void 0);
     const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
     if (first) ctx.api(`/triage?team=${encodeURIComponent(first)}`).then((o) => setTriageCount(o.triageEnabled ? o.issues.length : null)).catch(() => setTriageCount(null));
   }, [ctx]);
   useEffect3(() => {
-    void refresh();
+    void refresh(false);
     return ctx.on("created", () => void refresh());
   }, [ctx, refresh]);
-  if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsx3(Card, { size: "small", title: "Linear", children: /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: status.error ?? "Not set up" }) });
-  return /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 12, children: /* @__PURE__ */ jsx3(Card, { size: "small", variant: "borderless", style: { background: "transparent" }, styles: { header: { borderBottom: "none", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, fontWeight: 400, opacity: 0.7 } }, title: config.showTriage && view === "triage" ? "$ triage" : `$ assigned to me${status.viewer ? ` \xB7 ${status.viewer}` : ""}`, extra: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Refresh" }), children: teamsError ? /* @__PURE__ */ jsx3(Alert3, { type: "error", showIcon: true, message: teamsError, action: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Retry" }) }) : teams.length ? /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
+  if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsx3(Card, { size: "small", title: "Linear", children: /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: status.error ?? "Not set up" }) });
+  return /* @__PURE__ */ jsx3(Flex3, { vertical: true, gap: 12, children: /* @__PURE__ */ jsx3(Card, { size: "small", variant: "borderless", style: { background: "transparent" }, styles: { header: { borderBottom: "none", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, fontWeight: 400, opacity: 0.7 } }, title: config.showTriage && view === "triage" ? "$ triage" : `$ assigned to me${status?.viewer ? ` \xB7 ${status.viewer}` : ""}`, extra: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void refresh(), children: "Refresh" }), children: teamsError && !teams.length ? /* @__PURE__ */ jsx3(Alert3, { type: "error", showIcon: true, message: teamsError, action: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => {
+    setTeamsError(null);
+    void refresh();
+  }, children: "Retry" }) }) : teams.length || !teamsLoaded ? /* @__PURE__ */ jsxs3(Flex3, { vertical: true, gap: 12, children: [
     config.showTriage && /* @__PURE__ */ jsx3(
       Segmented,
       {
@@ -683,7 +857,7 @@ var Tab = ({ ctx }) => {
         ]
       }
     ),
-    config.showTriage && view === "triage" ? /* @__PURE__ */ jsx3(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, repoPath: config.triageRepoPath, reloadKey: reload, onCount: setTriageCount }) : /* @__PURE__ */ jsx3(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onCount: setMineCount })
+    config.showTriage && view === "triage" ? !teams.length ? /* @__PURE__ */ jsx3(Skeleton2, { active: true }) : /* @__PURE__ */ jsx3(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, repoPath: config.triageRepoPath ?? "", reloadKey: reload, onCount: setTriageCount }) : /* @__PURE__ */ jsx3(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onRetryTeams: () => void refresh(), onCount: setMineCount })
   ] }) : /* @__PURE__ */ jsx3(Typography2.Text, { type: "secondary", children: "No teams found in this workspace." }) }) });
 };
 var web_default = defineWebPlugin({ Tab, NewTask });

@@ -1,17 +1,12 @@
 import type { NewTaskDraft } from '@comobytes/agent-crew-sdk/web';
-import { toProblemFromInternalIssue } from './linear.mappers.js';
+import { toOrderedStates, toProblemFromInternalIssue } from './linear.mappers.js';
 import type { LinearIssue, LinearPr, LinearState } from './linear.types.js';
-
-/** Column order of the board by state type; anything else goes last. */
-export const COLUMN_ORDER = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;
 
 export type BoardColumn = { id: string; type: string; title: string; issues: LinearIssue[] };
 
-/** One column per workflow state that has issues, ordered by state type, then by the team's own state order. */
+/** One column per workflow state that has issues, ordered by state type, then as `states` came in (Linear's order). */
 export function groupIssuesByState(issues: LinearIssue[], states: LinearState[]): BoardColumn[] {
-  const rank = (type: string) => { const i = (COLUMN_ORDER as readonly string[]).indexOf(type); return i < 0 ? COLUMN_ORDER.length : i; };
-  const ordered = states.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.type) - rank(b.s.type) || a.i - b.i).map((x) => x.s);
-  const columns: BoardColumn[] = ordered.flatMap((s) => {
+  const columns: BoardColumn[] = toOrderedStates(states).flatMap((s) => {
     const list = issues.filter((i) => i.stateId === s.id);
     return list.length ? [{ id: s.id, type: s.type, title: s.name, issues: list }] : [];
   });
@@ -19,6 +14,27 @@ export function groupIssuesByState(issues: LinearIssue[], states: LinearState[])
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
   return rest.length ? [...columns, { id: 'other', type: 'other', title: 'Other', issues: rest }] : columns;
 }
+
+export const SORTS = ['priority', 'manual', 'updated'] as const;
+export type BoardSort = (typeof SORTS)[number];
+
+/** Whether every issue carries Linear's sort values, so the priority and manual orders are complete. */
+export const hasSortValues = (issues: LinearIssue[]): boolean => issues.every((i) => i.sortOrder !== undefined);
+
+/** Priority levels are 1 (urgent) to 4 (low); 0 (none) goes after them, and unknown after that. */
+const priorityRank = (i: LinearIssue): number => (i.priorityValue === undefined ? 6 : i.priorityValue || 5);
+const ascending = (a = Number.MAX_VALUE, b = Number.MAX_VALUE): number => (a === b ? 0 : a < b ? -1 : 1);
+
+/** A sorted copy. `updated` keeps the loaded order (last updated); issues without sort values go last. */
+export function sortIssues(issues: LinearIssue[], sort: BoardSort): LinearIssue[] {
+  if (sort === 'updated') return [...issues];
+  if (sort === 'manual') return [...issues].sort((a, b) => ascending(a.sortOrder, b.sortOrder));
+  return [...issues].sort((a, b) => priorityRank(a) - priorityRank(b) || ascending(a.prioritySortOrder, b.prioritySortOrder));
+}
+
+const SORT_KEY = 'linear.board.sort';
+export const readSort = (): BoardSort => { try { const v = localStorage.getItem(SORT_KEY); return SORTS.find((s) => s === v) ?? 'priority'; } catch { return 'priority'; } };
+export const saveSort = (v: BoardSort): void => { try { localStorage.setItem(SORT_KEY, v); } catch { /* storage may be blocked */ } };
 
 /** What "Start task" hands to New Task: same title, problem and link as the ticket picker. */
 export const toDraftFromInternalIssue = (i: LinearIssue): NewTaskDraft => ({

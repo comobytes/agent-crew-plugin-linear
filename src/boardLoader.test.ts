@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { BoardSnapshot } from './boardCache.js';
 import { createBoardLoader, type BoardState } from './boardLoader.js';
 
 const states = (team: string) => [{ id: `${team}-todo`, name: 'Todo', type: 'unstarted' }, { id: `${team}-done`, name: 'Done', type: 'completed' }];
@@ -127,4 +128,62 @@ test('a loader disposed by StrictMode and started again keeps reporting', async 
   m.answer('/issues?team=AGE&states=AGE-todo', { issues: [] });
   await tick();
   assert.equal(last, before); // really unmounted: no more updates
+});
+
+function memoryCache() {
+  const saved = new Map<string, BoardSnapshot>();
+  return { saved, read: (team: string) => saved.get(team) ?? null, write: (team: string, v: BoardSnapshot) => { saved.set(team, v); } };
+}
+const snapshot = (): BoardSnapshot => ({ states: states('AGE'), selected: ['AGE-todo'], issues: [issue('AGE-1')], prs: {}, syncedAt: 1000 });
+
+test('a second visit shows the cached list before any reply, then replaces it', async () => {
+  const m = manualApi();
+  const cache = memoryCache();
+  cache.saved.set('AGE', snapshot());
+  let last!: BoardState;
+  const loader = createBoardLoader(m.api, (s) => { last = s; }, cache);
+  void loader.open('AGE');
+  assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-1']); // synchronously
+  assert.equal(last.syncedAt, 1000);
+  assert.equal(last.refreshing, true);
+  m.answer('/states?team=AGE', { states: states('AGE') });
+  await tick();
+  assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-1']); // still shown while issues load
+  m.answer('/issues?team=AGE&states=AGE-todo', { issues: [issue('AGE-2')] });
+  await tick();
+  assert.deepEqual(last.issues?.map((i) => i.key), ['AGE-2']);
+  assert.equal(last.refreshing, false);
+  assert.ok(last.syncedAt! > 1000);
+  assert.deepEqual(cache.saved.get('AGE')?.issues.map((i) => i.key), ['AGE-2']);
+});
+
+test('a failed background refresh keeps the cached list and its sync time', async () => {
+  for (const path of ['/states?team=AGE', '/issues?team=AGE&states=AGE-todo']) {
+    const m = manualApi();
+    const cache = memoryCache();
+    cache.saved.set('AGE', snapshot());
+    let last!: BoardState;
+    const loader = createBoardLoader(m.api, (s) => { last = s; }, cache);
+    void loader.open('AGE');
+    if (path.startsWith('/issues')) { m.answer('/states?team=AGE', { states: states('AGE') }); await tick(); }
+    m.fail(path, 'Could not reach Linear');
+    await tick();
+    assert.equal(last.error, 'Could not reach Linear');
+    assert.equal(last.issues?.length, 1);
+    assert.equal(last.syncedAt, 1000);
+    assert.equal(last.refreshing, false);
+  }
+});
+
+test('picking a team or changing states does not show a stale list', () => {
+  const cache = memoryCache();
+  cache.saved.set('AGE', snapshot());
+  let last!: BoardState;
+  const loader = createBoardLoader(manualApi().api, (s) => { last = s; }, cache);
+  void loader.selectTeam('AGE');
+  assert.equal(last.issues, null);
+  void loader.open('AGE');
+  void loader.setSelected(['AGE-done']);
+  assert.equal(last.issues, null);
+  assert.equal(last.syncedAt, undefined);
 });
