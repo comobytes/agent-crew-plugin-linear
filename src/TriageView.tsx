@@ -8,15 +8,13 @@ import {
 } from './triage';
 import { TriageOff } from './TriageOff';
 
-const SKILLS = ['triage-investigation', 'product-loop', 'sentry-issue-triage'];
 const SLA_COLOR = { none: undefined, ok: undefined, near: '#d48806', breached: '#cf1322' } as const;
 
-const Row = ({ issue, now, selected, skill, ctx, onSelect, onRun }: {
-  issue: TriageIssue; now: number; selected: boolean; skill: string; ctx: WebPluginContext; onSelect: () => void; onRun: (skill: string) => void;
+const Row = ({ issue, now, selected, ctx, onSelect, onRun }: {
+  issue: TriageIssue; now: number; selected: boolean; ctx: WebPluginContext; onSelect: () => void; onRun: () => void;
 }) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
-  const others = SKILLS.filter((s) => s !== skill && (s !== 'sentry-issue-triage' || issue.source === 'sentry'));
   return (
     <Flex gap={12} align="flex-start" onClick={onSelect} style={{ padding: 8, cursor: 'pointer', border: '1px solid rgba(128,128,128,.3)', borderRadius: 6, background: selected ? 'rgba(128,128,128,.12)' : undefined }}>
       <Flex vertical gap={2} style={{ flex: 1, minWidth: 0 }}>
@@ -27,8 +25,8 @@ const Row = ({ issue, now, selected, skill, ctx, onSelect, onRun }: {
         <span style={{ color: SLA_COLOR[level], fontSize: 12 }}>{level === 'breached' ? '⚑ ' : ''}{waiting}</span>
         <Dropdown.Button
           size="small"
-          onClick={() => onRun(skill)}
-          menu={{ items: [...others.map((s) => ({ key: s, label: s })), { key: '__task', label: 'start a task instead' }], onClick: ({ key }) => (key === '__task' ? ctx.newTask?.(toDraftFromInternalIssue(issue)) : onRun(key)) }}
+          onClick={onRun}
+          menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}
         >⚡ triage</Dropdown.Button>
         {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>accept in Linear ↗</a>}
       </Flex>
@@ -76,8 +74,8 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
   useEffect(() => { void load(); }, [load, reloadKey]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(id); }, []);
 
-  const run = (issue: TriageIssue, name: string) => {
-    if (ctx.newTask) ctx.newTask(toSkillDraft(issue, name));
+  const run = (issue: TriageIssue) => {
+    if (ctx.newTask) ctx.newTask(toSkillDraft(issue, skill));
     else setNotice('This version of Agent Crew cannot open New Task from a plugin tab. Update the app.');
   };
 
@@ -115,7 +113,7 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
           </Flex>
           <Flex gap={12} align="flex-start" wrap>
             <Flex vertical gap={8} style={{ flex: 1, minWidth: 280 }}>
-              {visible.map((i) => <Row key={i.key} issue={i} now={now} selected={i.key === selected} skill={skill} ctx={ctx} onSelect={() => setSelected(i.key)} onRun={(s) => run(i, s)} />)}
+              {visible.map((i) => <Row key={i.key} issue={i} now={now} selected={i.key === selected} ctx={ctx} onSelect={() => setSelected(i.key)} onRun={() => run(i)} />)}
             </Flex>
             {current && <Detail issue={current} ctx={ctx} />}
           </Flex>
