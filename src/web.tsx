@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, AutoComplete, Button, Card, Flex, Segmented, Tag, Typography } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AutoComplete, Button, Card, Flex, Segmented, Skeleton, Tag, Typography } from 'antd';
 import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
 import { TriageView, type TriageHost } from './TriageView';
@@ -69,13 +70,17 @@ const NewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
 
 /** The tab: the tickets assigned to you, as a board, and the triage list. */
 const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
+  // The last visit's teams and settings, so the tab can be drawn before Linear answers.
+  const [cached] = useState(readTabCache);
   const [status, setStatus] = useState<LinearStatus | null>(null);
-  const [teams, setTeams] = useState<LinearTeam[]>([]);
-  const [defaultTeam, setDefaultTeam] = useState<string | undefined>();
+  const [teams, setTeams] = useState<LinearTeam[]>(cached?.teams ?? []);
+  const [teamsLoaded, setTeamsLoaded] = useState(false);
+  const [defaultTeam, setDefaultTeam] = useState<string | undefined>(cached?.defaultTeam);
   const [reload, setReload] = useState(0);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const latest = useRef(0);
   const [view, setView] = useState<LinearView>(readView);
-  const [config, setConfig] = useState({ defaultTriageSkill: 'triage-investigation', showTriage: true });
+  const [config, setConfig] = useState(cached?.config ?? { defaultTriageSkill: 'triage-investigation', showTriage: true });
   const [mineCount, setMineCount] = useState<number | null>(null);
   const [triageCount, setTriageCount] = useState<number | null>(null);
 
@@ -93,35 +98,50 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [choose]);
 
-  const refresh = useCallback(async () => {
+  /** `reloadViews` makes the board and triage fetch again; on mount they already are. */
+  const refresh = useCallback(async (reloadViews = true) => {
+    const mine = ++latest.current;
+    const reloadNow = () => { if (reloadViews) setReload((n) => n + 1); };
     const s = await ctx.api<LinearStatus>('/status').catch((e: Error) => ({ configured: false, error: e.message }) as LinearStatus);
+    if (mine !== latest.current) return;
     setStatus(s);
-    if (!s.configured) return;
+    if (!s.configured) {
+      // A missing or rejected key must not keep showing the old list; an unreachable Linear may.
+      if (/api key/i.test(s.error ?? '')) { clearCache(); setTeams([]); }
+      else reloadNow();
+      return;
+    }
     let t: { teams: LinearTeam[]; defaultTeam?: string };
     try {
       t = await ctx.api<{ teams: LinearTeam[]; defaultTeam?: string }>('/teams');
-      setTeamsError(null);
     } catch (e) {
+      if (mine !== latest.current) return;
       setTeamsError((e as Error).message);
+      reloadNow();
       return;
     }
+    if (mine !== latest.current) return;
+    setTeamsError(null);
     setTeams(t.teams);
+    setTeamsLoaded(true);
     setDefaultTeam(t.defaultTeam);
-    setReload((n) => n + 1);
-    ctx.api<typeof config>('/config').then(setConfig).catch(() => undefined);
+    reloadNow();
+    const remember = (c?: typeof config) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, config: c });
+    remember(readTabCache()?.config);
+    ctx.api<typeof config>('/config').then((c) => { setConfig(c); remember(c); }).catch(() => undefined);
     const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
     if (first) ctx.api<TriageList>(`/triage?team=${encodeURIComponent(first)}`).then((o) => setTriageCount(o.triageEnabled ? o.issues.length : null)).catch(() => setTriageCount(null));
   }, [ctx]);
 
-  useEffect(() => { void refresh(); return ctx.on('created', () => void refresh()); }, [ctx, refresh]);
+  useEffect(() => { void refresh(false); return ctx.on('created', () => void refresh()); }, [ctx, refresh]);
 
-  if (!status) return null;
-  if (!status.configured) return <Card size="small" title="Linear"><Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text></Card>;
+  // An unreachable Linear leaves the cached board up; the board shows its own error.
+  if (status && !status.configured && !teams.length) return <Card size="small" title="Linear"><Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text></Card>;
   return (
     <Flex vertical gap={12}>
-      <Card size="small" variant="borderless" style={{ background: 'transparent' }} styles={{ header: { borderBottom: 'none', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 400, opacity: 0.7 } }} title={config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status.viewer ? ` · ${status.viewer}` : ''}`} extra={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
-        {teamsError ? <Alert type="error" showIcon message={teamsError} action={<Button size="small" onClick={() => void refresh()}>Retry</Button>} />
-          : teams.length ? (
+      <Card size="small" variant="borderless" style={{ background: 'transparent' }} styles={{ header: { borderBottom: 'none', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 400, opacity: 0.7 } }} title={config.showTriage && view === 'triage' ? '$ triage' : `$ assigned to me${status?.viewer ? ` · ${status.viewer}` : ''}`} extra={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
+        {teamsError && !teams.length ? <Alert type="error" showIcon message={teamsError} action={<Button size="small" onClick={() => { setTeamsError(null); void refresh(); }}>Retry</Button>} />
+          : teams.length || !teamsLoaded ? (
             <Flex vertical gap={12}>
               {config.showTriage && (
                 <Segmented
@@ -134,8 +154,9 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
                 />
               )}
               {config.showTriage && view === 'triage'
-                ? <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
-                : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onCount={setMineCount} />}
+                // Triage picks its team when it mounts, so it waits for the teams.
+                ? !teams.length ? <Skeleton active /> : <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
+                : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onRetryTeams={() => void refresh()} onCount={setMineCount} />}
             </Flex>
           )
           : <Typography.Text type="secondary">No teams found in this workspace.</Typography.Text>}
