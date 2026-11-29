@@ -6,6 +6,7 @@ import type { LinearTeam, TriageIssue, TriageList, TriageSource } from './linear
 import {
   countPastSla, SOURCE_LABELS, toDraftWithReport, toSkillArg, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingSince, toWaitingText, type TriageSort,
 } from './triage';
+import { TriageOff } from './TriageOff';
 
 /** A run of a skill on an issue, as the host reports it. */
 export type TriageRun = { state: 'running' | 'done' | 'failed'; skill: string; startedAt: number; summary?: string; report?: string; cost?: string; url?: string };
@@ -74,8 +75,8 @@ const Detail = ({ issue, run, host }: { issue: TriageIssue; run?: TriageRun; hos
 );
 
 /** The team's Triage inbox: filters, a row action to run a triage skill, and the report. */
-export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount }: {
-  ctx: TriageHost; teams: LinearTeam[]; defaultTeam?: string; skill: string; reloadKey: number; onCount: (n: number | null) => void;
+export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }: {
+  ctx: TriageHost; teams: LinearTeam[]; defaultTeam?: string; skill: string; reloadKey: number; onCount: (n: number | null) => void; onHide: () => Promise<void>;
 }) => {
   const [team, setTeam] = useState<string | undefined>(() => pickTeam(teams, readTeam(), defaultTeam));
   const [data, setData] = useState<TriageList | null>(null);
@@ -129,7 +130,7 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount 
   return (
     <Flex vertical gap={12}>
       <Flex gap={8} align="center" wrap>
-        <Typography.Text type="secondary" code>linear issues --team {team ?? ''} --state triage</Typography.Text>
+        <Typography.Text type="secondary" code>$ linear issues --team {team ?? ''} --state triage</Typography.Text>
         <Select style={{ width: 220 }} value={team} onChange={(k: string) => { saveTeam(k); setTeam(k); setSource(null); setSelected(null); }} options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))} />
         <Button size="small" onClick={() => void load()}>Refresh</Button>
       </Flex>
@@ -137,7 +138,7 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount 
       {error && <Alert type="error" showIcon message={error} action={<Button size="small" onClick={() => void load()}>Retry</Button>} />}
       {!error && !data && <Skeleton active />}
       {data && !data.triageEnabled && (
-        <Empty description={<><b>Triage is off for {team}</b><br />Turn it on in Linear → team settings → Triage.</>} />
+        <TriageOff teamName={teams.find((t) => t.key === team)?.name ?? team ?? ''} settingsUrl={data.settingsUrl} onHide={onHide} />
       )}
       {data?.triageEnabled && (issues.length === 0 ? <Empty description="Nothing waiting in triage" /> : (
         <>

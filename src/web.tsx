@@ -4,7 +4,7 @@ import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@agen
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
 import { TriageView, type TriageHost } from './TriageView';
-import { readView, saveView, type LinearView } from './triage';
+import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
 import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
 
@@ -80,6 +80,11 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
   const [triageCount, setTriageCount] = useState<number | null>(null);
 
   const choose = useCallback((v: LinearView) => { setView(v); saveView(v); }, []);
+  const hideTriage = useCallback(async () => {
+    await saveTriageHidden(ctx.id);
+    setConfig((c) => ({ ...c, showTriage: false }));
+    choose('mine');
+  }, [ctx, choose]);
   // `g m` my issues, `g t` triage.
   useEffect(() => {
     let armed = 0;
@@ -134,7 +139,7 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
                 />
               )}
               {config.showTriage && view === 'triage'
-                ? <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
+                ? <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} onHide={hideTriage} />
                 : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onCount={setMineCount} />}
             </Flex>
           )

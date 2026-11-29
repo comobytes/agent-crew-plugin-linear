@@ -45,4 +45,9 @@ export type TriageIssue = LinearIssue & {
   slaBreachesAt?: string;
 };
 
-export type TriageList = { triageEnabled: boolean; issues: TriageIssue[] };
+export type TriageList = {
+  triageEnabled: boolean;
+  issues: TriageIssue[];
+  /** The team's Triage settings page in Linear; only set when triage is off. */
+  settingsUrl?: string;
+};

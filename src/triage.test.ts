@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TriageIssue } from './linear.types.js';
-import { countPastSla, toDraftWithReport, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
+import { countPastSla, saveTriageHidden, toDraftWithReport, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const t = (n: number, extra: Partial<TriageIssue> = {}): TriageIssue => ({ id: `${n}`, key: `AGE-${n}`, title: `T${n}`, status: 'Triage', priority: 'No priority', team: 'AGE', source: 'linear', ...extra });
@@ -40,4 +40,13 @@ test('start task with report adds the report to the problem and keeps the link',
   assert.equal(d.link?.label, 'AGE-7');
   assert.match(d.problem ?? '', /boom[\s\S]*Triage report:\ntype: bug\nwhere: a\.ts:3$/);
   assert.doesNotMatch(toDraftWithReport(t(8)).problem ?? '', /Triage report/);
+});
+
+test('hiding the triage view saves only that setting, and reports a refusal', async () => {
+  const sent: [string, RequestInit | undefined][] = [];
+  await saveTriageHidden('linear', async (url, init) => { sent.push([String(url), init]); return new Response('{}'); });
+  assert.equal(sent[0]![0], '/api/plugins/linear/settings');
+  assert.equal(sent[0]![1]!.method, 'PUT');
+  assert.deepEqual(JSON.parse(String(sent[0]![1]!.body)), { showTriage: false });
+  await assert.rejects(saveTriageHidden('linear', async () => new Response('{"error":"Linear: rejected"}', { status: 400 })), /Linear: rejected/);
 });

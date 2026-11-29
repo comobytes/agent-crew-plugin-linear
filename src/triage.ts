@@ -58,6 +58,17 @@ export const toDraftWithReport = (i: LinearIssue, report?: string): NewTaskDraft
   link: { label: i.key, url: i.url },
 });
 
+/**
+ * Turns off the "Show the triage view" setting. The SDK lets a plugin read its settings but not save them, so this calls the
+ * route the host's settings form uses; settings left out of the body keep their saved value.
+ */
+export async function saveTriageHidden(pluginId: string, send: typeof fetch = fetch): Promise<void> {
+  const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ showTriage: false }) });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(body.error || `Could not save the setting (HTTP ${res.status})`);
+}
+
 const VIEW_KEY = 'linear.view';
 export type LinearView = 'mine' | 'triage';
 export const readView = (): LinearView => { try { return localStorage.getItem(VIEW_KEY) === 'triage' ? 'triage' : 'mine'; } catch { return 'mine'; } };
