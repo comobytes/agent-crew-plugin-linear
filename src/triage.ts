@@ -1,6 +1,6 @@
-import type { NewTaskDraft } from '@agent-crew/plugin-sdk/web';
+import type { NewTaskDraft } from '@comobytes/agent-crew-sdk/web';
 import type { LinearIssue, TriageIssue, TriageSource } from './linear.types.js';
-import { toProblemFromInternalIssue } from './linear.mappers.js';
+import { toDraftFromInternalIssue } from './board.js';
 
 export type TriageSort = 'oldest' | 'newest' | 'priority';
 export type SlaLevel = 'none' | 'ok' | 'near' | 'breached';
@@ -48,15 +48,19 @@ export function toVisibleTriage(issues: TriageIssue[], source: TriageSource | nu
 
 export const countPastSla = (issues: TriageIssue[], now: number): number => issues.filter((i) => toSlaLevel(i, now) === 'breached').length;
 
-/** The argument a triage skill receives: the issue key. */
-export const toSkillArg = (i: LinearIssue): string => i.key;
+/** New Task for running a skill on the issue: the problem is the skill call with the issue key. */
+export const toSkillDraft = (i: LinearIssue, skill: string): NewTaskDraft => ({ ...toDraftFromInternalIssue(i), problem: `/${skill} ${i.key}` });
 
-/** A task for the issue, with the triage report (if any) added to the problem text. */
-export const toDraftWithReport = (i: LinearIssue, report?: string): NewTaskDraft => ({
-  title: `${i.key}: ${i.title}`,
-  problem: `${toProblemFromInternalIssue(i)}${report?.trim() ? `\n\nTriage report:\n${report.trim()}` : ''}`,
-  link: { label: i.key, url: i.url },
-});
+/**
+ * Turns off the "Show the triage view" setting. The SDK lets a plugin read its settings but not save them, so this calls the
+ * route the host's settings form uses; settings left out of the body keep their saved value.
+ */
+export async function saveTriageHidden(pluginId: string, send: typeof fetch = fetch): Promise<void> {
+  const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ showTriage: false }) });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(body.error || `Could not save the setting (HTTP ${res.status})`);
+}
 
 const VIEW_KEY = 'linear.view';
 export type LinearView = 'mine' | 'triage';

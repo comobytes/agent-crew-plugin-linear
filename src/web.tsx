@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AutoComplete, Button, Card, Flex, Segmented, Skeleton, Tag, Typography } from 'antd';
-import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
 import { LinearBoard } from './LinearBoard';
-import { TriageView, type TriageHost } from './TriageView';
-import { readView, saveView, type LinearView } from './triage';
+import { TriageView } from './TriageView';
+import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
 import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
 
@@ -85,6 +85,14 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
   const [triageCount, setTriageCount] = useState<number | null>(null);
 
   const choose = useCallback((v: LinearView) => { setView(v); saveView(v); }, []);
+  const hideTriage = useCallback(async () => {
+    await saveTriageHidden(ctx.id);
+    setConfig((c) => ({ ...c, showTriage: false }));
+    // The next visit draws from the cache before /config answers.
+    const kept = readTabCache();
+    if (kept?.config) saveTabCache({ ...kept, config: { ...kept.config, showTriage: false } });
+    choose('mine');
+  }, [ctx, choose]);
   // `g m` my issues, `g t` triage.
   useEffect(() => {
     let armed = 0;
@@ -155,7 +163,7 @@ const Tab = ({ ctx }: { ctx: WebPluginContext }) => {
               )}
               {config.showTriage && view === 'triage'
                 // Triage picks its team when it mounts, so it waits for the teams.
-                ? !teams.length ? <Skeleton active /> : <TriageView ctx={ctx as TriageHost} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} />
+                ? !teams.length ? <Skeleton active /> : <TriageView ctx={ctx} teams={teams} defaultTeam={defaultTeam} skill={config.defaultTriageSkill} reloadKey={reload} onCount={setTriageCount} onHide={hideTriage} />
                 : <LinearBoard ctx={ctx} teams={teams} defaultTeam={defaultTeam} reloadKey={reload} onRetryTeams={() => void refresh()} onCount={setMineCount} />}
             </Flex>
           )

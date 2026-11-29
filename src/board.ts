@@ -1,4 +1,4 @@
-import type { NewTaskDraft } from '@agent-crew/plugin-sdk/web';
+import type { NewTaskDraft } from '@comobytes/agent-crew-sdk/web';
 import { toOrderedStates, toProblemFromInternalIssue } from './linear.mappers.js';
 import type { LinearIssue, LinearPr, LinearState } from './linear.types.js';
 

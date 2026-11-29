@@ -261,9 +261,18 @@ test('/triage lists everyone\'s triage issues with source, reporter and SLA fiel
 test('/triage reports triageEnabled false when the team has no triage state, without querying issues', async () => {
   const { call, gqlCalls } = setup({
     answer: (n, a) => (n === 'list_issue_statuses' ? { statuses: statuses.filter((s) => s.type !== 'triage') } : answer(n, a)),
+    graphql: () => ({ organization: { urlKey: 'acme' } }),
+  });
+  assert.deepEqual(await call('GET /triage', 'team=age'), { triageEnabled: false, issues: [], settingsUrl: 'https://linear.app/acme/settings/teams/AGE/triage' });
+  assert.equal(gqlCalls.length, 1); // the workspace only
+});
+
+test('/triage still reports triage off, without a settings link, when the workspace cannot be read', async () => {
+  const { call } = setup({
+    answer: (n, a) => (n === 'list_issue_statuses' ? { statuses: statuses.filter((s) => s.type !== 'triage') } : answer(n, a)),
+    graphql: () => { throw new Error('Linear rate limit reached'); },
   });
   assert.deepEqual(await call('GET /triage', 'team=AGE'), { triageEnabled: false, issues: [] });
-  assert.equal(gqlCalls.length, 0);
 });
 
 test('/triage needs a team and an API key', async () => {

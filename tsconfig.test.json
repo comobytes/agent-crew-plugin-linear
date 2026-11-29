@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      "@agent-crew/plugin-sdk": ["/Users/marco/Desktop/agent-crew/plugin-sdk/index.ts"],
-      "@agent-crew/plugin-sdk/web": ["/Users/marco/Desktop/agent-crew/plugin-sdk/web.ts"]
-    }
-  }
-}

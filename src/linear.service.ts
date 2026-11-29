@@ -50,6 +50,8 @@ const TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
   }
 }`;
 
+const WORKSPACE_QUERY = `query Workspace { organization { urlKey } }`;
+
 /** Reads and creates Linear tickets through Linear's MCP server. `getSettings` is read on every call. */
 export function createLinearService(repo: LinearRepository, getSettings: () => Record<string, string | number | boolean | undefined>) {
   const apiKey = (): string => {
@@ -208,7 +210,11 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
     triage: async (team: unknown): Promise<TriageList> => {
       const key = apiKey();
       const { team: t, states } = await session((s) => scope(s, team, undefined));
-      if (!states.some((st) => st.type === 'triage')) return { triageEnabled: false, issues: [] };
+      if (!states.some((st) => st.type === 'triage')) {
+        // The link is a convenience: if the workspace cannot be read, still say triage is off.
+        const urlKey = await repo.graphql<{ organization: { urlKey?: string } }>(key, WORKSPACE_QUERY, {}).then((d) => d.organization.urlKey).catch(() => undefined);
+        return { triageEnabled: false, issues: [], ...(urlKey ? { settingsUrl: `https://linear.app/${encodeURIComponent(urlKey)}/settings/teams/${encodeURIComponent(t.key)}/triage` } : {}) };
+      }
       type Page = { issues: { nodes: unknown[]; pageInfo: { hasNextPage: boolean; endCursor?: string | null } } };
       const issues: TriageList['issues'] = [];
       let after: string | null = null;
