@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupIssuesByState, hasSortValues, sortIssues, PENDING_DRAFT_TTL_MS, pickTeam, setPendingDraft, takePendingDraft, toDraftFromInternalIssue, toPrText } from './board.js';
+import { filterByStates, groupIssuesByState, hasSortValues, sortIssues, PENDING_DRAFT_TTL_MS, pickTeam, setPendingDraft, takePendingDraft, toDraftFromInternalIssue, toPrText } from './board.js';
 import { isPrUrl, toDefaultStateIds, toPrStateFromMetadata } from './linear.mappers.js';
 import type { LinearIssue } from './linear.types.js';
 
@@ -20,6 +20,12 @@ test('a selected state keeps its column when it has no issues', () => {
   const states = [{ id: 'todo', name: 'Todo', type: 'unstarted' }, { id: 'prog', name: 'In Progress', type: 'started' }, { id: 'done', name: 'Done', type: 'completed' }];
   const cols = groupIssuesByState([{ ...i('A-1', undefined, ''), stateId: 'prog' }], states, ['todo', 'prog']);
   assert.deepEqual(cols.map((c) => [c.title, c.issues.length]), [['Todo', 0], ['In Progress', 1]]);
+});
+
+test('filtering keeps only the issues in the chosen states', () => {
+  const list = [{ ...i('A-1', undefined, ''), stateId: 'todo' }, { ...i('A-2', undefined, ''), stateId: 'done' }];
+  assert.deepEqual(filterByStates(list, ['done']).map((x) => x.key), ['A-2']);
+  assert.deepEqual(filterByStates(list, []), []);
 });
 
 test('the default state selection leaves out completed, canceled and duplicate', () => {

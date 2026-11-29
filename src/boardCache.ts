@@ -23,8 +23,8 @@ const read = <T>(key: string, valid: (v: T) => boolean): T | null => {
 const write = (key: string, v: unknown): void => { try { localStorage.setItem(PREFIX + key, JSON.stringify(v)); } catch { /* storage may be blocked or full */ } };
 
 export const boardCache = {
-  read: (team: string) => read<BoardSnapshot>(`board.${team}`, (v) => [v.states, v.selected, v.issues].every(Array.isArray) && !!v.prs && typeof v.syncedAt === 'number'),
-  write: (team: string, v: BoardSnapshot) => write(`board.${team}`, v),
+  read: (team: string) => read<BoardSnapshot>(`board.all.${team}`, (v) => [v.states, v.selected, v.issues].every(Array.isArray) && !!v.prs && typeof v.syncedAt === 'number'),
+  write: (team: string, v: BoardSnapshot) => write(`board.all.${team}`, v),
 };
 export type BoardCache = typeof boardCache;
 

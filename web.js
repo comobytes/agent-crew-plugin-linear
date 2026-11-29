@@ -2,7 +2,7 @@
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback: useCallback2, useEffect: useEffect3, useRef: useRef2, useState: useState4 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert4, AutoComplete, Button: Button4, Card, Flex: Flex4, Segmented, Skeleton: Skeleton2, Tag: Tag3, Typography: Typography3 } = __shared_antd_1;
+const { Alert: Alert4, AutoComplete, Button: Button4, Card, Flex: Flex4, Segmented, Skeleton: Skeleton3, Tag: Tag3, Typography: Typography3 } = __shared_antd_1;
 
 // node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
@@ -24,8 +24,8 @@ var write = (key, v) => {
   }
 };
 var boardCache = {
-  read: (team) => read(`board.${team}`, (v) => [v.states, v.selected, v.issues].every(Array.isArray) && !!v.prs && typeof v.syncedAt === "number"),
-  write: (team, v) => write(`board.${team}`, v)
+  read: (team) => read(`board.all.${team}`, (v) => [v.states, v.selected, v.issues].every(Array.isArray) && !!v.prs && typeof v.syncedAt === "number"),
+  write: (team, v) => write(`board.all.${team}`, v)
 };
 var readTabCache = () => read("tab", (v) => Array.isArray(v.teams));
 var saveTabCache = (v) => write("tab", v);
@@ -63,6 +63,7 @@ function groupIssuesByState(issues, states, selected = []) {
   const rest = issues.filter((i) => !i.stateId || !known.has(i.stateId));
   return rest.length ? [...columns, { id: "other", type: "other", title: "Other", issues: rest }] : columns;
 }
+var filterByStates = (issues, selected) => issues.filter((i) => !!i.stateId && selected.includes(i.stateId));
 var SORTS = ["priority", "manual", "updated"];
 var hasSortValues = (issues) => issues.every((i) => i.sortOrder !== void 0);
 var priorityRank = (i) => i.priorityValue === void 0 ? 6 : i.priorityValue || 5;
@@ -127,7 +128,7 @@ var saveTeam = (key) => {
 const __shared_react_2 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useMemo, useRef, useState } = __shared_react_2;
 const __shared_antd_3 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert, Button, Empty, Flex, Select, Tag } = __shared_antd_3;
+const { Alert, Button, Empty, Flex, Select, Skeleton, Tag } = __shared_antd_3;
 
 // src/boardLoader.ts
 var EMPTY = { states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false };
@@ -145,9 +146,9 @@ function createBoardLoader(api, onChange, cache) {
   };
   async function loadIssues() {
     const mine = ++run;
-    const { team, selected } = state;
-    if (!team || !selected) return;
-    const qs = `team=${encodeURIComponent(team)}&states=${encodeURIComponent(selected.join(","))}`;
+    const { team, states } = state;
+    if (!team) return;
+    const qs = `team=${encodeURIComponent(team)}&states=${encodeURIComponent(states.map((s) => s.id).join(","))}`;
     set({ error: null, prsFailed: false, refreshing: true });
     let issues;
     try {
@@ -191,7 +192,7 @@ function createBoardLoader(api, onChange, cache) {
       return;
     }
     if (mine !== run) return;
-    set({ states, selected: keep ? keep.filter((id) => states.some((s) => s.id === id)) : toDefaultStateIds(states) });
+    set({ states, selected: state.selected ? state.selected.filter((id) => states.some((s) => s.id === id)) : toDefaultStateIds(states) });
     return loadIssues();
   }
   return {
@@ -207,9 +208,10 @@ function createBoardLoader(api, onChange, cache) {
     },
     /** Reloads states and issues of the current team; the list and chips stay as they are. */
     refresh: () => state.team ? loadTeam(state.team, state) : Promise.resolve(),
+    /** Only changes the filter; nothing is fetched. */
     setSelected(ids) {
-      set({ selected: ids, issues: null, prs: {}, syncedAt: void 0 });
-      return loadIssues();
+      set({ selected: ids });
+      save();
     },
     /** Drops pending answers and silences updates until `open` or `selectTeam` is called again. */
     dispose() {
@@ -309,11 +311,6 @@ var CSS = `
 .lb-start:hover{background:#0f2a1c}
 .lb-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--lb-line);color:var(--lb-fg);background:var(--lb-card);cursor:pointer}
 .lb-btn:hover{border-color:var(--lb-accent)}
-.lb-sk{height:116px;display:flex;flex-direction:column;gap:11px}
-.lb-sk i{display:block;height:10px;border-radius:4px;background:var(--lb-line);animation:lb-pulse 1.4s ease-in-out infinite}
-.lb-sk i:last-child{height:26px;width:80px;align-self:flex-end}
-@keyframes lb-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.lb-sk i{animation:none}}
 .lb-sep{border-top:1px dashed var(--lb-line);padding-top:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 `;
 var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
@@ -335,7 +332,7 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs("di
   /* @__PURE__ */ jsx("div", { className: "lb-sep", children: /* @__PURE__ */ jsx("button", { type: "button", className: "lb-start", onClick: () => onStart(issue), children: "\u25B7 start task" }) })
 ] });
 var SLOW_MS = 1e4;
-var LoadingColumns = ({ team, onRetry }) => {
+var LoadingBoard = ({ team, onRetry }) => {
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -344,19 +341,7 @@ var LoadingColumns = ({ team, onRetry }) => {
     return () => clearTimeout(id);
   }, [attempt]);
   return /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 12, role: "status", children: [
-    /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto" }, "aria-hidden": true, children: [{ type: "backlog", title: "Backlog" }, { type: "unstarted", title: "Todo" }].map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
-      /* @__PURE__ */ jsx("div", { className: "lb-col-h", children: /* @__PURE__ */ jsxs("span", { children: [
-        /* @__PURE__ */ jsx("span", { style: { color: STATE_DOT[c.type] }, children: "\u25CB" }),
-        " ",
-        c.title
-      ] }) }),
-      [0, 1].map((n) => /* @__PURE__ */ jsxs("div", { className: "lb-card lb-sk", children: [
-        /* @__PURE__ */ jsx("i", { style: { width: "40%" } }),
-        /* @__PURE__ */ jsx("i", { style: { width: "90%" } }),
-        /* @__PURE__ */ jsx("i", { style: { width: "70%" } }),
-        /* @__PURE__ */ jsx("i", {})
-      ] }, n))
-    ] }) }, c.type)) }),
+    /* @__PURE__ */ jsx(Skeleton, { active: true, paragraph: { rows: 6 } }),
     /* @__PURE__ */ jsxs("div", { className: "lb-prompt", children: [
       "$ fetching issues",
       team ? ` for ${team}` : ""
@@ -412,12 +397,13 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
     if (team) void loader.refresh();
     else onRetryTeams();
   };
+  const shown = issues ? filterByStates(issues, selected ?? []) : null;
+  const count = shown?.length;
   useEffect(() => {
-    onCount?.(issues ? issues.length : null);
-  }, [issues, onCount]);
-  const columns = issues ? groupIssuesByState(sortIssues(issues, sort), states, selected ?? []) : [];
+    onCount?.(count ?? null);
+  }, [count, onCount]);
+  const columns = shown ? groupIssuesByState(sortIssues(shown, sort), states, selected ?? []) : [];
   const teamName = teams.find((t) => t.key === team)?.name;
-  const count = issues?.length;
   return /* @__PURE__ */ jsxs("div", { className: "lb", children: [
     /* @__PURE__ */ jsx("style", { children: CSS }),
     /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 16, children: [
@@ -464,7 +450,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
         /* @__PURE__ */ jsx("button", { type: "button", className: "lb-btn", onClick: retry, children: "\u21BB refresh" })
       ] }),
       /* @__PURE__ */ jsxs(Flex, { gap: 8, align: "center", wrap: true, justify: "flex-end", role: "group", "aria-label": "Sort cards", children: [
-        sort !== "updated" && !hasSortValues(issues ?? []) && /* @__PURE__ */ jsx("span", { className: "lb-prompt", style: { color: "var(--lb-warn)" }, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
+        sort !== "updated" && !hasSortValues(shown ?? []) && /* @__PURE__ */ jsx("span", { className: "lb-prompt", style: { color: "var(--lb-warn)" }, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
         /* @__PURE__ */ jsx("span", { className: "lb-prompt", children: "sort" }),
         SORTS.map((s) => /* @__PURE__ */ jsx("button", { type: "button", "aria-pressed": sort === s, className: `lb-chip${sort === s ? " on" : ""}`, onClick: () => {
           saveSort(s);
@@ -502,8 +488,8 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
       ] }),
       notice && /* @__PURE__ */ jsx(Alert, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
       error && /* @__PURE__ */ jsx(Alert, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx(Button, { size: "small", onClick: retry, children: "Retry" }) }),
-      !error && issues === null && /* @__PURE__ */ jsx(LoadingColumns, { team: team ?? readTeam() ?? defaultTeam, onRetry: retry }),
-      !error && issues?.length === 0 && !columns.length && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
+      !error && issues === null && /* @__PURE__ */ jsx(LoadingBoard, { team: team ?? readTeam() ?? defaultTeam, onRetry: retry }),
+      !error && count === 0 && !columns.length && /* @__PURE__ */ jsx(Empty, { description: "No issues assigned to you in these states" }),
       !!columns.length && /* @__PURE__ */ jsx(Flex, { gap: 14, align: "flex-start", style: { overflowX: "auto", paddingBottom: 8 }, children: columns.map((c) => /* @__PURE__ */ jsx("div", { className: "lb-col", children: /* @__PURE__ */ jsxs(Flex, { vertical: true, gap: 10, children: [
         /* @__PURE__ */ jsxs("div", { className: "lb-col-h", children: [
           /* @__PURE__ */ jsxs("span", { children: [
@@ -525,7 +511,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState3 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, Button: Button3, Dropdown, Empty: Empty2, Flex: Flex3, Select: Select2, Skeleton, Tag: Tag2, Typography: Typography2 } = __shared_antd_6;
+const { Alert: Alert3, Button: Button3, Dropdown, Empty: Empty2, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Tag: Tag2, Typography: Typography2 } = __shared_antd_6;
 
 // src/TriageOff.tsx
 const __shared_react_7 = globalThis.__AGENT_CREW__.shared["react"];
@@ -678,7 +664,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
     ] }),
     notice && /* @__PURE__ */ jsx3(Alert3, { type: "info", showIcon: true, closable: true, message: notice, onClose: () => setNotice(null) }),
     error && /* @__PURE__ */ jsx3(Alert3, { type: "error", showIcon: true, message: error, action: /* @__PURE__ */ jsx3(Button3, { size: "small", onClick: () => void load(), children: "Retry" }) }),
-    !error && !data && /* @__PURE__ */ jsx3(Skeleton, { active: true }),
+    !error && !data && /* @__PURE__ */ jsx3(Skeleton2, { active: true }),
     data && !data.triageEnabled && /* @__PURE__ */ jsx3(TriageOff, { teamName: teams.find((t) => t.key === team)?.name ?? team ?? "", settingsUrl: data.settingsUrl, onHide }),
     data?.triageEnabled && (issues.length === 0 ? /* @__PURE__ */ jsx3(Empty2, { description: "Nothing waiting in triage" }) : /* @__PURE__ */ jsxs3(Fragment, { children: [
       /* @__PURE__ */ jsx3(
@@ -882,7 +868,7 @@ var Tab = ({ ctx }) => {
         ]
       }
     ),
-    config.showTriage && view === "triage" ? !teams.length ? /* @__PURE__ */ jsx4(Skeleton2, { active: true }) : /* @__PURE__ */ jsx4(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, reloadKey: reload, onCount: setTriageCount, onHide: hideTriage }) : /* @__PURE__ */ jsx4(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onRetryTeams: () => void refresh(), onCount: setMineCount })
+    config.showTriage && view === "triage" ? !teams.length ? /* @__PURE__ */ jsx4(Skeleton3, { active: true }) : /* @__PURE__ */ jsx4(TriageView, { ctx, teams, defaultTeam, skill: config.defaultTriageSkill, reloadKey: reload, onCount: setTriageCount, onHide: hideTriage }) : /* @__PURE__ */ jsx4(LinearBoard, { ctx, teams, defaultTeam, reloadKey: reload, onRetryTeams: () => void refresh(), onCount: setMineCount })
   ] }) : /* @__PURE__ */ jsx4(Typography3.Text, { type: "secondary", children: "No teams found in this workspace." }) }) });
 };
 var web_default = defineWebPlugin({ Tab, NewTask });

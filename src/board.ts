@@ -15,6 +15,9 @@ export function groupIssuesByState(issues: LinearIssue[], states: LinearState[],
   return rest.length ? [...columns, { id: 'other', type: 'other', title: 'Other', issues: rest }] : columns;
 }
 
+/** The issues in the chosen states. */
+export const filterByStates = (issues: LinearIssue[], selected: string[]): LinearIssue[] => issues.filter((i) => !!i.stateId && selected.includes(i.stateId));
+
 export const SORTS = ['priority', 'manual', 'updated'] as const;
 export type BoardSort = (typeof SORTS)[number];
 

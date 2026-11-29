@@ -7,7 +7,7 @@ export type BoardState = {
   states: LinearState[];
   /** Chosen state ids; null while the team's states load for the first time. */
   selected: string[] | null;
-  /** null while loading */
+  /** My issues in every state of the team, whatever is selected; null while loading. */
   issues: LinearIssue[] | null;
   prs: Record<string, LinearPr[]>;
   prsFailed: boolean;
@@ -45,9 +45,10 @@ export function createBoardLoader(api: BoardApi, onChange: (s: BoardState) => vo
 
   async function loadIssues(): Promise<void> {
     const mine = ++run;
-    const { team, selected } = state;
-    if (!team || !selected) return;
-    const qs = `team=${encodeURIComponent(team)}&states=${encodeURIComponent(selected.join(','))}`;
+    const { team, states } = state;
+    if (!team) return;
+    // Every state is fetched, so choosing states only filters what is already here.
+    const qs = `team=${encodeURIComponent(team)}&states=${encodeURIComponent(states.map((s) => s.id).join(','))}`;
     set({ error: null, prsFailed: false, refreshing: true });
     let issues: LinearIssue[];
     try {
@@ -87,7 +88,8 @@ export function createBoardLoader(api: BoardApi, onChange: (s: BoardState) => vo
       return;
     }
     if (mine !== run) return;
-    set({ states, selected: keep ? keep.filter((id) => states.some((s) => s.id === id)) : toDefaultStateIds(states) });
+    // `state.selected`, not `keep`: chips may have been clicked while the states were loading.
+    set({ states, selected: state.selected ? state.selected.filter((id) => states.some((s) => s.id === id)) : toDefaultStateIds(states) });
     return loadIssues();
   }
 
@@ -98,7 +100,8 @@ export function createBoardLoader(api: BoardApi, onChange: (s: BoardState) => vo
     selectTeam: (team: string) => { disposed = false; return loadTeam(team, null); },
     /** Reloads states and issues of the current team; the list and chips stay as they are. */
     refresh: () => (state.team ? loadTeam(state.team, state) : Promise.resolve()),
-    setSelected(ids: string[]) { set({ selected: ids, issues: null, prs: {}, syncedAt: undefined }); return loadIssues(); },
+    /** Only changes the filter; nothing is fetched. */
+    setSelected(ids: string[]) { set({ selected: ids }); save(); },
     /** Drops pending answers and silences updates until `open` or `selectTeam` is called again. */
     dispose() { disposed = true; run++; },
   };

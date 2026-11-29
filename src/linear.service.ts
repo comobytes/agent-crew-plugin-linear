@@ -169,7 +169,7 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
         for (const st of selected) {
           let cursor: string | undefined;
           for (let page = 0; ; page++) {
-            if (page === MAX_PAGES) throw new Error(`Too many issues in ${st.name} to load; pick fewer states`);
+            if (page === MAX_PAGES) throw new Error(`Too many issues in ${st.name} to load`);
             const data = jsonOf(await runScoped(s, TOOLS.listIssues, ['assignee', 'team', 'state'], {
               assignee: 'me', team: t.key, state: st.id, includeArchived: false, limit: 50, orderBy: 'updatedAt', ...(cursor ? { cursor } : {}),
             }), 'issue list');
