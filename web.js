@@ -1,6 +1,6 @@
 // src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback: useCallback2, useEffect: useEffect4, useRef: useRef3, useState: useState5 } = __shared_react_0;
+const { useCallback: useCallback2, useEffect: useEffect5, useRef: useRef5, useState: useState5 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert4, AutoComplete, Button: Button6, Card: Card2, Flex: Flex4, Segmented: Segmented2, Skeleton: Skeleton3, Tag, Typography: Typography2 } = __shared_antd_1;
 
@@ -217,6 +217,16 @@ var HeaderActions = ({ linearUrl, syncedAt, syncing, onSync }) => {
   }, []);
   const text = toSyncText(syncedAt, now, syncing);
   return /* @__PURE__ */ jsxs(Fragment, { children: [
+    text && /* @__PURE__ */ jsx(Synced, { "aria-live": "polite", children: text }),
+    /* @__PURE__ */ jsx(
+      Button,
+      {
+        size: "large",
+        disabled: syncing,
+        onClick: onSync,
+        children: "resync"
+      }
+    ),
     linearUrl && /* @__PURE__ */ jsx(
       Button,
       {
@@ -226,23 +236,13 @@ var HeaderActions = ({ linearUrl, syncedAt, syncing, onSync }) => {
         rel: "noreferrer",
         children: "open in Linear \u2197"
       }
-    ),
-    text && /* @__PURE__ */ jsx(Synced, { "aria-live": "polite", children: text }),
-    /* @__PURE__ */ jsx(
-      Button,
-      {
-        size: "large",
-        disabled: syncing,
-        onClick: onSync,
-        children: "\u21BB sync"
-      }
     )
   ] });
 };
 
 // src/LinearBoard.tsx
 const __shared_react_7 = globalThis.__AGENT_CREW__.shared["react"];
-const { useEffect: useEffect2, useMemo, useRef, useState: useState2 } = __shared_react_7;
+const { useEffect: useEffect3, useMemo, useRef: useRef2, useState: useState2 } = __shared_react_7;
 const __shared_react_dom_8 = globalThis.__AGENT_CREW__.shared["react-dom"];
 const { createPortal } = __shared_react_dom_8;
 const __shared_styled_components_9 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -250,19 +250,499 @@ const styled7 = __shared_styled_components_9.default ?? __shared_styled_componen
 const __shared_antd_10 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert, Button: Button2, Flex, Segmented, Select } = __shared_antd_10;
 
+// node_modules/@ant-design/icons/es/components/Context.js
+const __shared_react_11 = globalThis.__AGENT_CREW__.shared["react"];
+const { createContext } = __shared_react_11;
+var IconContext = /* @__PURE__ */ createContext({});
+var Context_default = IconContext;
+
+// node_modules/@ant-design/icons/es/components/AntdIconLight.js
+const __shared_react_12 = globalThis.__AGENT_CREW__.shared["react"];
+const React3 = __shared_react_12;
+
+// node_modules/clsx/dist/clsx.mjs
+function r(e) {
+  var t, f, n = "";
+  if ("string" == typeof e || "number" == typeof e) n += e;
+  else if ("object" == typeof e) if (Array.isArray(e)) {
+    var o = e.length;
+    for (t = 0; t < o; t++) e[t] && (f = r(e[t])) && (n && (n += " "), n += f);
+  } else for (f in e) e[f] && (n && (n += " "), n += f);
+  return n;
+}
+function clsx() {
+  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++) (e = arguments[f]) && (t = r(e)) && (n && (n += " "), n += t);
+  return n;
+}
+
+// node_modules/@ant-design/icons/es/components/IconBase.js
+const __shared_react_13 = globalThis.__AGENT_CREW__.shared["react"];
+const React2 = __shared_react_13;
+
+// node_modules/@ant-design/icons/es/renderUtils.js
+const __shared_react_14 = globalThis.__AGENT_CREW__.shared["react"];
+const React = __shared_react_14.default ?? __shared_react_14;
+const { useContext, useEffect: useEffect2 } = __shared_react_14;
+
+// node_modules/@ant-design/icons/es/cssUtils.js
+var APPEND_ORDER = "data-rc-order";
+var APPEND_PRIORITY = "data-rc-priority";
+var MARK_KEY = "rc-util-key";
+var containerCache = /* @__PURE__ */ new Map();
+function canUseDom() {
+  return !!(typeof window !== "undefined" && window.document && window.document.createElement);
+}
+function contains(root, node) {
+  if (!root || !node) {
+    return false;
+  }
+  if (root.contains) {
+    return root.contains(node);
+  }
+  let current = node;
+  while (current) {
+    if (current === root) {
+      return true;
+    }
+    current = current.parentNode;
+  }
+  return false;
+}
+function getMark({
+  mark
+} = {}) {
+  if (mark) {
+    return mark.startsWith("data-") ? mark : `data-${mark}`;
+  }
+  return MARK_KEY;
+}
+function getContainer(option) {
+  if (option.attachTo) {
+    return option.attachTo;
+  }
+  const head = document.querySelector("head");
+  return head || document.body;
+}
+function getOrder(prepend) {
+  if (prepend === "queue") {
+    return "prependQueue";
+  }
+  return prepend ? "prepend" : "append";
+}
+function findStyles(container) {
+  return Array.from((containerCache.get(container) || container).children).filter((node) => node.tagName === "STYLE");
+}
+function injectCSS(css3, option = {}) {
+  if (!canUseDom()) {
+    return null;
+  }
+  const {
+    csp,
+    prepend,
+    priority = 0
+  } = option;
+  const mergedOrder = getOrder(prepend);
+  const isPrependQueue = mergedOrder === "prependQueue";
+  const styleNode = document.createElement("style");
+  styleNode.setAttribute(APPEND_ORDER, mergedOrder);
+  if (isPrependQueue && priority) {
+    styleNode.setAttribute(APPEND_PRIORITY, `${priority}`);
+  }
+  if (csp?.nonce) {
+    styleNode.nonce = csp.nonce;
+  }
+  styleNode.innerHTML = css3;
+  const container = getContainer(option);
+  const {
+    firstChild
+  } = container;
+  if (prepend) {
+    if (isPrependQueue) {
+      const existStyle = (option.styles || findStyles(container)).filter((node) => {
+        if (!["prepend", "prependQueue"].includes(node.getAttribute(APPEND_ORDER))) {
+          return false;
+        }
+        const nodePriority = Number(node.getAttribute(APPEND_PRIORITY) || 0);
+        return priority >= nodePriority;
+      });
+      if (existStyle.length) {
+        container.insertBefore(styleNode, existStyle[existStyle.length - 1].nextSibling);
+        return styleNode;
+      }
+    }
+    container.insertBefore(styleNode, firstChild);
+  } else {
+    container.appendChild(styleNode);
+  }
+  return styleNode;
+}
+function findExistNode(key, option = {}) {
+  let {
+    styles
+  } = option;
+  styles ||= findStyles(getContainer(option));
+  return styles.find((node) => node.getAttribute(getMark(option)) === key);
+}
+function syncRealContainer(container, option) {
+  const cachedRealContainer = containerCache.get(container);
+  if (!cachedRealContainer || !contains(document, cachedRealContainer)) {
+    const placeholderStyle = injectCSS("", option);
+    if (!placeholderStyle) {
+      return;
+    }
+    const {
+      parentNode
+    } = placeholderStyle;
+    containerCache.set(container, parentNode);
+    container.removeChild(placeholderStyle);
+  }
+}
+function updateCSS(css3, key, originOption = {}) {
+  if (!canUseDom()) {
+    return null;
+  }
+  const container = getContainer(originOption);
+  const styles = findStyles(container);
+  const option = {
+    ...originOption,
+    styles
+  };
+  syncRealContainer(container, option);
+  const existNode = findExistNode(key, option);
+  if (existNode) {
+    if (option.csp?.nonce && existNode.nonce !== option.csp.nonce) {
+      existNode.nonce = option.csp.nonce;
+    }
+    if (existNode.innerHTML !== css3) {
+      existNode.innerHTML = css3;
+    }
+    return existNode;
+  }
+  const newNode = injectCSS(css3, option);
+  newNode?.setAttribute(getMark(option), key);
+  return newNode;
+}
+function getRoot(ele) {
+  return ele?.getRootNode?.();
+}
+function getShadowRoot(ele) {
+  const root = getRoot(ele);
+  return typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot ? root : null;
+}
+var warned = {};
+function warningOnce(valid, message) {
+  if (valid || warned[message]) {
+    return;
+  }
+  if (typeof console !== "undefined") {
+    console.error(`Warning: ${message}`);
+  }
+  warned[message] = true;
+}
+
+// node_modules/@ant-design/icons/es/renderUtils.js
+function camelCase(input) {
+  return input.replace(/-(.)/g, (match, g) => g.toUpperCase());
+}
+function warning(valid, message) {
+  warningOnce(valid, `[@ant-design/icons] ${message}`);
+}
+function isIconDefinition(target) {
+  return target !== null && typeof target === "object" && typeof target.name === "string" && typeof target.theme === "string" && (typeof target.icon === "object" || typeof target.icon === "function");
+}
+function normalizeAttrs(attrs = {}) {
+  return Object.keys(attrs).reduce((acc, key) => {
+    const val = attrs[key];
+    switch (key) {
+      case "class":
+        acc.className = val;
+        delete acc.class;
+        break;
+      default:
+        delete acc[key];
+        acc[camelCase(key)] = val;
+    }
+    return acc;
+  }, {});
+}
+function generate(node, key, rootProps) {
+  if (!rootProps) {
+    return /* @__PURE__ */ React.createElement(node.tag, {
+      key,
+      ...normalizeAttrs(node.attrs)
+    }, (node.children || []).map((child, index) => generate(child, `${key}-${node.tag}-${index}`)));
+  }
+  return /* @__PURE__ */ React.createElement(node.tag, {
+    key,
+    ...normalizeAttrs(node.attrs),
+    ...rootProps
+  }, (node.children || []).map((child, index) => generate(child, `${key}-${node.tag}-${index}`)));
+}
+var iconStyles = `
+.anticon {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-style: normal;
+  line-height: 0;
+  text-align: center;
+  text-transform: none;
+  vertical-align: -0.125em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.anticon > * {
+  line-height: 1;
+}
+
+.anticon svg {
+  display: inline-block;
+  vertical-align: inherit;
+}
+
+.anticon::before {
+  display: none;
+}
+
+.anticon .anticon-icon {
+  display: block;
+}
+
+.anticon[tabindex] {
+  cursor: pointer;
+}
+
+.anticon-spin {
+  -webkit-animation: loadingCircle 1s infinite linear;
+  animation: loadingCircle 1s infinite linear;
+}
+
+@-webkit-keyframes loadingCircle {
+  100% {
+    -webkit-transform: rotate(360deg);
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loadingCircle {
+  100% {
+    -webkit-transform: rotate(360deg);
+    transform: rotate(360deg);
+  }
+}
+`;
+var useInsertStyles = (eleRef) => {
+  const {
+    csp,
+    prefixCls,
+    layer,
+    zeroRuntime
+  } = useContext(Context_default);
+  let mergedStyleStr = iconStyles;
+  if (prefixCls) {
+    mergedStyleStr = mergedStyleStr.replace(/anticon/g, prefixCls);
+  }
+  if (layer) {
+    mergedStyleStr = `@layer ${layer} {
+${mergedStyleStr}
+}`;
+  }
+  useEffect2(() => {
+    if (zeroRuntime) {
+      return;
+    }
+    const ele = eleRef.current;
+    const shadowRoot = getShadowRoot(ele);
+    updateCSS(mergedStyleStr, "@ant-design-icons", {
+      prepend: !layer,
+      csp,
+      attachTo: shadowRoot
+    });
+  }, []);
+};
+
+// node_modules/@ant-design/icons/es/components/IconBase.js
+var IconBase = (props) => {
+  const {
+    icon,
+    className,
+    onClick,
+    style,
+    primaryColor: _primaryColor,
+    secondaryColor: _secondaryColor,
+    ...restProps
+  } = props;
+  const svgRef = React2.useRef(null);
+  useInsertStyles(svgRef);
+  warning(isIconDefinition(icon), `icon should be icon definiton, but got ${typeof icon}`);
+  if (!isIconDefinition(icon)) {
+    return null;
+  }
+  const target = icon;
+  return generate(target.icon, `svg-${target.name}`, {
+    className,
+    onClick,
+    style,
+    "data-icon": target.name,
+    width: "1em",
+    height: "1em",
+    fill: "currentColor",
+    "aria-hidden": "true",
+    ...restProps,
+    ref: svgRef
+  });
+};
+IconBase.displayName = "IconReact";
+var IconBase_default = IconBase;
+
+// node_modules/@ant-design/icons/es/components/AntdIconLight.js
+function _extends() {
+  _extends = Object.assign ? Object.assign.bind() : function(target) {
+    for (var i = 1; i < arguments.length; i++) {
+      var source = arguments[i];
+      for (var key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) {
+          target[key] = source[key];
+        }
+      }
+    }
+    return target;
+  };
+  return _extends.apply(this, arguments);
+}
+var Icon = /* @__PURE__ */ React3.forwardRef((props, ref) => {
+  const {
+    // affect outter <i>...</i>
+    className,
+    // affect inner <svg>...</svg>
+    icon,
+    spin,
+    rotate,
+    tabIndex,
+    onClick,
+    twoToneColor: _twoToneColor,
+    // other
+    ...restProps
+  } = props;
+  const {
+    prefixCls = "anticon",
+    rootClassName
+  } = React3.useContext(Context_default);
+  warning(isIconDefinition(icon), `icon should be icon definiton, but got ${typeof icon}`);
+  if (!isIconDefinition(icon)) {
+    return null;
+  }
+  const classString = clsx(rootClassName, prefixCls, {
+    [`${prefixCls}-${icon.name}`]: !!icon.name,
+    [`${prefixCls}-spin`]: !!spin || icon.name === "loading"
+  }, className);
+  let iconTabIndex = tabIndex;
+  if (iconTabIndex === void 0 && onClick) {
+    iconTabIndex = -1;
+  }
+  const svgStyle = rotate ? {
+    msTransform: `rotate(${rotate}deg)`,
+    transform: `rotate(${rotate}deg)`
+  } : void 0;
+  return /* @__PURE__ */ React3.createElement("span", _extends({
+    role: "img",
+    "aria-label": icon.name
+  }, restProps, {
+    ref,
+    tabIndex: iconTabIndex,
+    onClick,
+    className: classString
+  }), /* @__PURE__ */ React3.createElement(IconBase_default, {
+    icon,
+    style: svgStyle
+  }));
+});
+if (true) {
+  Icon.displayName = "AntdIcon";
+}
+var AntdIconLight_default = Icon;
+
+// node_modules/@ant-design/icons/es/icons/MoreOutlined.js
+const __shared_react_15 = globalThis.__AGENT_CREW__.shared["react"];
+const React4 = __shared_react_15;
+
+// node_modules/@ant-design/icons-svg/es/asn/MoreOutlined.js
+var MoreOutlined = { "icon": { "tag": "svg", "attrs": { "viewBox": "64 64 896 896", "focusable": "false" }, "children": [{ "tag": "path", "attrs": { "d": "M456 231a56 56 0 10112 0 56 56 0 10-112 0zm0 280a56 56 0 10112 0 56 56 0 10-112 0zm0 280a56 56 0 10112 0 56 56 0 10-112 0z" } }] }, "name": "more", "theme": "outlined" };
+var MoreOutlined_default = MoreOutlined;
+
+// node_modules/@ant-design/icons/es/icons/MoreOutlined.js
+function _extends2() {
+  _extends2 = Object.assign ? Object.assign.bind() : function(target) {
+    for (var i = 1; i < arguments.length; i++) {
+      var source = arguments[i];
+      for (var key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) {
+          target[key] = source[key];
+        }
+      }
+    }
+    return target;
+  };
+  return _extends2.apply(this, arguments);
+}
+var MoreOutlined2 = (props, ref) => /* @__PURE__ */ React4.createElement(AntdIconLight_default, _extends2({}, props, {
+  ref,
+  icon: MoreOutlined_default
+}));
+var RefIcon = /* @__PURE__ */ React4.forwardRef(MoreOutlined2);
+if (true) {
+  RefIcon.displayName = "MoreOutlined";
+}
+var MoreOutlined_default2 = RefIcon;
+
+// node_modules/@ant-design/icons/es/icons/RightCircleOutlined.js
+const __shared_react_16 = globalThis.__AGENT_CREW__.shared["react"];
+const React5 = __shared_react_16;
+
+// node_modules/@ant-design/icons-svg/es/asn/RightCircleOutlined.js
+var RightCircleOutlined = { "icon": { "tag": "svg", "attrs": { "viewBox": "64 64 896 896", "focusable": "false" }, "children": [{ "tag": "path", "attrs": { "d": "M666.7 505.5l-246-178A8 8 0 00408 334v46.9c0 10.2 4.9 19.9 13.2 25.9L566.6 512 421.2 617.2c-8.3 6-13.2 15.6-13.2 25.9V690c0 6.5 7.4 10.3 12.7 6.5l246-178c4.4-3.2 4.4-9.8 0-13z" } }, { "tag": "path", "attrs": { "d": "M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" } }] }, "name": "right-circle", "theme": "outlined" };
+var RightCircleOutlined_default = RightCircleOutlined;
+
+// node_modules/@ant-design/icons/es/icons/RightCircleOutlined.js
+function _extends3() {
+  _extends3 = Object.assign ? Object.assign.bind() : function(target) {
+    for (var i = 1; i < arguments.length; i++) {
+      var source = arguments[i];
+      for (var key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) {
+          target[key] = source[key];
+        }
+      }
+    }
+    return target;
+  };
+  return _extends3.apply(this, arguments);
+}
+var RightCircleOutlined2 = (props, ref) => /* @__PURE__ */ React5.createElement(AntdIconLight_default, _extends3({}, props, {
+  ref,
+  icon: RightCircleOutlined_default
+}));
+var RefIcon2 = /* @__PURE__ */ React5.forwardRef(RightCircleOutlined2);
+if (true) {
+  RefIcon2.displayName = "RightCircleOutlined";
+}
+var RightCircleOutlined_default2 = RefIcon2;
+
 // node_modules/@comobytes/agent-crew-ui/dist/components/BoardSkeleton.js
-const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx2, jsxs: _jsxs } = __shared_react_jsx_runtime_11;
-const __shared_styled_components_12 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled3 } = __shared_styled_components_12;
+const __shared_react_jsx_runtime_17 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx2, jsxs: _jsxs } = __shared_react_jsx_runtime_17;
+const __shared_styled_components_18 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled3 } = __shared_styled_components_18;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Skeleton.js
-const __shared_react_jsx_runtime_13 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx } = __shared_react_jsx_runtime_13;
-const __shared_antd_14 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Skeleton } = __shared_antd_14;
-const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled2 } = __shared_styled_components_15;
+const __shared_react_jsx_runtime_19 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx } = __shared_react_jsx_runtime_19;
+const __shared_antd_20 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Skeleton } = __shared_antd_20;
+const __shared_styled_components_21 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled2 } = __shared_styled_components_21;
 
 // node_modules/@comobytes/agent-crew-ui/dist/theme/palettes.js
 var PALETTES = {
@@ -438,10 +918,10 @@ var Title = styled3.h3`
 var BoardSkeleton = ({ titles, columns = titles?.length ?? 3 }) => _jsx2(SkeletonRegion, { children: _jsx2(Board, { $count: columns, children: Array.from({ length: columns }, (_, i) => _jsxs(SkeletonCard, { children: [titles?.[i] ? _jsx2(Title, { children: titles[i] }) : _jsx2(SkeletonBlock, { width: 60 }), [0, 1, 2].map((card) => _jsxs(SkeletonCard, { children: [_jsx2(SkeletonBlock, { width: "90%" }), _jsx2(SkeletonBlock, { width: "50%" })] }, card))] }, i)) }) });
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Chip.js
-const __shared_react_jsx_runtime_16 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx3 } = __shared_react_jsx_runtime_16;
-const __shared_styled_components_17 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { css, styled: styled4 } = __shared_styled_components_17;
+const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx3 } = __shared_react_jsx_runtime_22;
+const __shared_styled_components_23 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { css, styled: styled4 } = __shared_styled_components_23;
 var CHIP_TONES = {
   accent: { fg: COLOR.primary, bg: COLOR.tintAccentBg, line: COLOR.tintAccentLine },
   blue: { fg: COLOR.blue, bg: COLOR.tintBlueBg, line: COLOR.tintBlueLine },
@@ -473,10 +953,10 @@ var Box = styled4.span`
 var Chip = ({ tone = "neutral", title, large = false, children }) => _jsx3(Box, { $tone: tone, $large: large, title, children });
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/InlineEmpty.js
-const __shared_react_jsx_runtime_18 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx4 } = __shared_react_jsx_runtime_18;
-const __shared_styled_components_19 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled5 } = __shared_styled_components_19;
+const __shared_react_jsx_runtime_24 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx4 } = __shared_react_jsx_runtime_24;
+const __shared_styled_components_25 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled5 } = __shared_styled_components_25;
 var Box2 = styled5.p`
   margin: 0;
   padding: 18px 14px;
@@ -490,10 +970,10 @@ var Box2 = styled5.p`
 var InlineEmpty = ({ children }) => _jsx4(Box2, { children });
 
 // src/TogglePills.tsx
-const __shared_styled_components_20 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled6 = __shared_styled_components_20.default ?? __shared_styled_components_20;
-const __shared_react_jsx_runtime_21 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_21;
+const __shared_styled_components_26 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled6 = __shared_styled_components_26.default ?? __shared_styled_components_26;
+const __shared_react_jsx_runtime_27 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_27;
 var Row = styled6.div`
   display: flex;
   flex-wrap: wrap;
@@ -637,8 +1117,8 @@ function createBoardLoader(api, onChange, cache) {
 }
 
 // src/LinearBoard.tsx
-const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: Fragment2, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_22;
+const __shared_react_jsx_runtime_28 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: Fragment2, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_28;
 var PR_TONES = { open: "accent", draft: "neutral", merged: "violet", closed: "red" };
 var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
 var MUTED_DOT = "var(--ac-muted)";
@@ -651,9 +1131,6 @@ var Board2 = styled7.div`
 var Prompt = styled7.span`
   color: ${({ $warn }) => $warn ? "var(--ac-warn)" : "var(--ac-muted)"};
   font-size: 12px;
-`;
-var Subtitle = styled7(Prompt)`
-  font-size: 13px;
 `;
 var TeamSelect = styled7(Select)`
   && { width: 220px; }
@@ -791,8 +1268,9 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs3(Ca
     Button2,
     {
       size: "small",
+      icon: /* @__PURE__ */ jsx3(RightCircleOutlined_default2, {}),
       onClick: () => onStart(issue),
-      children: "\u25B7 start task"
+      children: "start task"
     }
   ) })
 ] });
@@ -800,7 +1278,7 @@ var SLOW_MS = 1e4;
 var LoadingBoard = ({ onRetry }) => {
   const [slow, setSlow] = useState2(false);
   const [attempt, setAttempt] = useState2(0);
-  useEffect2(() => {
+  useEffect3(() => {
     setSlow(false);
     const id = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(id);
@@ -844,20 +1322,20 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
   const [notice, setNotice] = useState2(null);
   const [sort, setSort] = useState2(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
-  const firstReload = useRef(reloadKey);
-  const opened = useRef(void 0);
-  useEffect2(() => () => {
+  const firstReload = useRef2(reloadKey);
+  const opened = useRef2(void 0);
+  useEffect3(() => () => {
     opened.current = void 0;
     loader.dispose();
   }, [loader]);
-  useEffect2(() => {
+  useEffect3(() => {
     if (opened.current && teams.some((t) => t.key === opened.current)) return;
     const first = pickTeam(teams, readTeam(), defaultTeam);
     if (!first) return;
     opened.current = first;
     void loader.open(first);
   }, [loader, teams]);
-  useEffect2(() => {
+  useEffect3(() => {
     if (reloadKey !== firstReload.current) void loader.refresh();
   }, [loader, reloadKey]);
   const start = (issue) => {
@@ -871,7 +1349,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
     setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
   };
   const { team, states, selected, issues, prs, prsFailed, error, refreshing, syncedAt } = board;
-  useEffect2(() => {
+  useEffect3(() => {
     onStatus({ team, syncedAt, syncing: refreshing });
   }, [team, syncedAt, refreshing, onStatus]);
   const retry = () => {
@@ -880,7 +1358,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
   };
   const shown = issues ? filterByStates(issues, selected ?? []) : null;
   const count = shown?.length;
-  useEffect2(() => {
+  useEffect3(() => {
     onCount?.(count ?? null);
   }, [count, onCount]);
   const columns = shown ? groupIssuesByState(sortIssues(shown, sort), states, selected ?? []) : [];
@@ -905,7 +1383,7 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
         role: "group",
         "aria-label": "Sort cards",
         children: [
-          sort !== "updated" && !hasSortValues(shown ?? []) && /* @__PURE__ */ jsx3(Prompt, { $warn: true, children: "Linear\u2019s order is unavailable for some cards; try sync" }),
+          sort !== "updated" && !hasSortValues(shown ?? []) && /* @__PURE__ */ jsx3(Prompt, { $warn: true, children: "Linear\u2019s order is unavailable for some cards; try resync" }),
           /* @__PURE__ */ jsx3(Prompt, { children: "sort" }),
           /* @__PURE__ */ jsx3(
             Segmented,
@@ -937,10 +1415,6 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
         vertical: true,
         gap: 16,
         children: [
-          /* @__PURE__ */ jsxs3(Subtitle, { children: [
-            "my issues",
-            count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
-          ] }),
           !!states.length && /* @__PURE__ */ jsxs3(
             StateBar,
             {
@@ -1047,10 +1521,10 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, 
 };
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/PageHeader.js
-const __shared_react_jsx_runtime_23 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx5, jsxs: _jsxs2 } = __shared_react_jsx_runtime_23;
-const __shared_styled_components_24 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled8 } = __shared_styled_components_24;
+const __shared_react_jsx_runtime_29 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx5, jsxs: _jsxs2 } = __shared_react_jsx_runtime_29;
+const __shared_styled_components_30 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled8 } = __shared_styled_components_30;
 var Bar = styled8.header`
   display: flex;
   flex-wrap: wrap;
@@ -1088,28 +1562,125 @@ var Description = styled8.p`
 var PageHeader = ({ command, title, description, children }) => _jsxs2(Bar, { children: [_jsxs2(Titles, { children: [_jsxs2(Prompt2, { children: ["$ ", command] }), _jsxs2(H1, { children: [title, _jsx5("span", { "aria-hidden": "true", children: "." })] }), description && _jsx5(Description, { children: description })] }), children && _jsx5(Actions, { children })] });
 
 // src/TriageView.tsx
-const __shared_react_25 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback, useEffect: useEffect3, useMemo: useMemo2, useRef: useRef2, useState: useState4 } = __shared_react_25;
-const __shared_react_dom_26 = globalThis.__AGENT_CREW__.shared["react-dom"];
-const { createPortal: createPortal2 } = __shared_react_dom_26;
-const __shared_antd_27 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, Button: Button5, Dropdown, Empty, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography } = __shared_antd_27;
-const __shared_styled_components_28 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled15 = __shared_styled_components_28.default ?? __shared_styled_components_28;
+const __shared_react_31 = globalThis.__AGENT_CREW__.shared["react"];
+const { useCallback, useEffect: useEffect4, useMemo: useMemo2, useRef: useRef4, useState: useState4 } = __shared_react_31;
+const __shared_react_dom_32 = globalThis.__AGENT_CREW__.shared["react-dom"];
+const { createPortal: createPortal2 } = __shared_react_dom_32;
+const __shared_antd_33 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert3, Button: Button5, Empty, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography } = __shared_antd_33;
+const __shared_styled_components_34 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled15 = __shared_styled_components_34.default ?? __shared_styled_components_34;
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/ActionMenu.js
+const __shared_react_jsx_runtime_35 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx9 } = __shared_react_jsx_runtime_35;
+const __shared_react_36 = globalThis.__AGENT_CREW__.shared["react"];
+const { useRef: useRef3 } = __shared_react_36;
+const __shared_antd_37 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Dropdown } = __shared_antd_37;
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
+const __shared_react_jsx_runtime_38 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx8 } = __shared_react_jsx_runtime_38;
+const __shared_react_39 = globalThis.__AGENT_CREW__.shared["react"];
+const { forwardRef: forwardRef5 } = __shared_react_39;
+const __shared_styled_components_40 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled11 } = __shared_styled_components_40;
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/Button.js
+const __shared_react_jsx_runtime_41 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: _Fragment, jsx: _jsx7, jsxs: _jsxs3 } = __shared_react_jsx_runtime_41;
+const __shared_react_42 = globalThis.__AGENT_CREW__.shared["react"];
+const { forwardRef: forwardRef4 } = __shared_react_42;
+const __shared_antd_43 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button: AntButton } = __shared_antd_43;
+const __shared_styled_components_44 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { css: css2, styled: styled10 } = __shared_styled_components_44;
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/Kbd.js
+const __shared_react_jsx_runtime_45 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx6 } = __shared_react_jsx_runtime_45;
+const __shared_styled_components_46 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled9 } = __shared_styled_components_46;
+var Key2 = styled9.kbd`
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: ${RADIUS.chip};
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+`;
+var Kbd = ({ children, className }) => _jsx6(Key2, { className, children });
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/Button.js
+var tinted = (fg, bg, line) => css2`
+  &.ant-btn.ant-btn:not(:disabled) { color: ${fg}; background: ${bg}; border-color: ${line}; }
+  &.ant-btn.ant-btn:not(:disabled):hover { color: ${fg}; border-color: ${fg}; }
+`;
+var KINDS = {
+  outline: tinted(COLOR.primary, "transparent", COLOR.primary),
+  danger: tinted(COLOR.bad, COLOR.tintRedBg, COLOR.tintRedLine),
+  amber: tinted(COLOR.warn, COLOR.tintAmberBg, COLOR.tintAmberLine),
+  link: css2`&.ant-btn.ant-btn:not(:disabled) { color: ${COLOR.link}; }`
+};
+var Styled = styled10(AntButton)`
+  ${({ $kind }) => KINDS[$kind]}
+  &.ant-btn.ant-btn:focus-visible { outline: 2px solid ${COLOR.primary}; outline-offset: 2px; }
+  ${({ $busy }) => $busy && css2`&.ant-btn.ant-btn { opacity: 0.6; cursor: progress; }`}
+`;
+var TYPE = { primary: "primary", link: "link", text: "text" };
+var Button3 = forwardRef4(({ kind = "default", shortcut, busy = false, onClick, children, ...rest }, ref) => {
+  const handleClick = (e) => {
+    if (busy) {
+      e.preventDefault();
+      return;
+    }
+    onClick?.(e);
+  };
+  return _jsxs3(Styled, { ...rest, ref, type: TYPE[kind], autoInsertSpace: false, $kind: kind, $busy: busy, "aria-busy": busy || void 0, "aria-disabled": busy || void 0, onClick: handleClick, children: [children, shortcut && _jsxs3(_Fragment, { children: [" ", _jsx7(Kbd, { children: shortcut })] })] });
+});
+Button3.displayName = "Button";
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
+var Square = styled11(Button3)`
+  &.ant-btn.ant-btn:not(:disabled) { ${({ $tone }) => $tone && `color: ${$tone === "accent" ? COLOR.primary : COLOR.bad};`} }
+`;
+var IconButton = forwardRef5(({ label, icon, size = 32, tone, ...rest }, ref) => _jsx8(Square, { ...rest, ref, size: size === 24 ? "small" : "middle", $tone: tone, icon, "aria-label": label }));
+IconButton.displayName = "IconButton";
+
+// node_modules/@comobytes/agent-crew-ui/dist/components/ActionMenu.js
+var ActionMenu = ({ label, actions, children }) => {
+  const opener = useRef3(null);
+  const keepPlace = (open) => {
+    if (open) {
+      opener.current = document.activeElement;
+      return;
+    }
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body || now.closest(".ant-dropdown"))
+        opener.current?.focus();
+    });
+  };
+  return _jsx9(Dropdown, { trigger: ["click"], autoFocus: true, onOpenChange: keepPlace, menu: {
+    items: actions.map((a, i) => "key" in a ? { key: a.key, label: a.label, danger: a.danger, disabled: a.disabled, onClick: a.onSelect } : { key: `divider-${i}`, type: "divider" })
+  }, children: children ?? _jsx9(IconButton, { label, icon: _jsx9(MoreOutlined_default2, {}) }) });
+};
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/FilterPills.js
-const __shared_react_jsx_runtime_29 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx6, jsxs: _jsxs3 } = __shared_react_jsx_runtime_29;
-const __shared_react_30 = globalThis.__AGENT_CREW__.shared["react"];
-const { useId } = __shared_react_30;
-const __shared_styled_components_31 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled9 } = __shared_styled_components_31;
-var Row2 = styled9.div`
+const __shared_react_jsx_runtime_47 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx10, jsxs: _jsxs4 } = __shared_react_jsx_runtime_47;
+const __shared_react_48 = globalThis.__AGENT_CREW__.shared["react"];
+const { useId } = __shared_react_48;
+const __shared_styled_components_49 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled12 } = __shared_styled_components_49;
+var Row2 = styled12.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 `;
-var Option = styled9.label`
+var Option = styled12.label`
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1128,7 +1699,7 @@ var Option = styled9.label`
   /* The native radio stays for keyboard and screen readers, under the pill's own look. */
   & > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 `;
-var Count = styled9.span`
+var Count = styled12.span`
   color: ${({ $on }) => $on ? COLOR.primary : COLOR.muted};
 `;
 var FilterPills = ({ label, options, value, onChange, clearTo }) => {
@@ -1137,88 +1708,18 @@ var FilterPills = ({ label, options, value, onChange, clearTo }) => {
     if (clearTo !== void 0 && v === value)
       onChange(clearTo);
   };
-  return _jsx6(Row2, { role: "radiogroup", "aria-label": label, children: options.map((o) => _jsxs3(Option, { $on: o.value === value, children: [_jsx6("input", { type: "radio", name, value: o.value, checked: o.value === value, onChange: () => onChange(o.value), onClick: clearIfActive(o.value) }), o.label, " ", o.count !== void 0 && _jsx6(Count, { $on: o.value === value, children: o.count })] }, o.value)) });
+  return _jsx10(Row2, { role: "radiogroup", "aria-label": label, children: options.map((o) => _jsxs4(Option, { $on: o.value === value, children: [_jsx10("input", { type: "radio", name, value: o.value, checked: o.value === value, onChange: () => onChange(o.value), onClick: clearIfActive(o.value) }), o.label, " ", o.count !== void 0 && _jsx10(Count, { $on: o.value === value, children: o.count })] }, o.value)) });
 };
-
-// node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
-const __shared_react_jsx_runtime_32 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx9 } = __shared_react_jsx_runtime_32;
-const __shared_react_33 = globalThis.__AGENT_CREW__.shared["react"];
-const { forwardRef: forwardRef2 } = __shared_react_33;
-const __shared_styled_components_34 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled12 } = __shared_styled_components_34;
-
-// node_modules/@comobytes/agent-crew-ui/dist/components/Button.js
-const __shared_react_jsx_runtime_35 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: _Fragment, jsx: _jsx8, jsxs: _jsxs4 } = __shared_react_jsx_runtime_35;
-const __shared_react_36 = globalThis.__AGENT_CREW__.shared["react"];
-const { forwardRef } = __shared_react_36;
-const __shared_antd_37 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Button: AntButton } = __shared_antd_37;
-const __shared_styled_components_38 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { css: css2, styled: styled11 } = __shared_styled_components_38;
-
-// node_modules/@comobytes/agent-crew-ui/dist/components/Kbd.js
-const __shared_react_jsx_runtime_39 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx7 } = __shared_react_jsx_runtime_39;
-const __shared_styled_components_40 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled10 } = __shared_styled_components_40;
-var Key2 = styled10.kbd`
-  display: inline-block;
-  padding: 0 4px;
-  border: 1px solid currentColor;
-  border-radius: ${RADIUS.chip};
-  font: inherit;
-  font-size: 10px;
-  line-height: 14px;
-`;
-var Kbd = ({ children, className }) => _jsx7(Key2, { className, children });
-
-// node_modules/@comobytes/agent-crew-ui/dist/components/Button.js
-var tinted = (fg, bg, line) => css2`
-  &.ant-btn.ant-btn:not(:disabled) { color: ${fg}; background: ${bg}; border-color: ${line}; }
-  &.ant-btn.ant-btn:not(:disabled):hover { color: ${fg}; border-color: ${fg}; }
-`;
-var KINDS = {
-  outline: tinted(COLOR.primary, "transparent", COLOR.primary),
-  danger: tinted(COLOR.bad, COLOR.tintRedBg, COLOR.tintRedLine),
-  amber: tinted(COLOR.warn, COLOR.tintAmberBg, COLOR.tintAmberLine),
-  link: css2`&.ant-btn.ant-btn:not(:disabled) { color: ${COLOR.link}; }`
-};
-var Styled = styled11(AntButton)`
-  ${({ $kind }) => KINDS[$kind]}
-  &.ant-btn.ant-btn:focus-visible { outline: 2px solid ${COLOR.primary}; outline-offset: 2px; }
-  ${({ $busy }) => $busy && css2`&.ant-btn.ant-btn { opacity: 0.6; cursor: progress; }`}
-`;
-var TYPE = { primary: "primary", link: "link", text: "text" };
-var Button3 = forwardRef(({ kind = "default", shortcut, busy = false, onClick, children, ...rest }, ref) => {
-  const handleClick = (e) => {
-    if (busy) {
-      e.preventDefault();
-      return;
-    }
-    onClick?.(e);
-  };
-  return _jsxs4(Styled, { ...rest, ref, type: TYPE[kind], autoInsertSpace: false, $kind: kind, $busy: busy, "aria-busy": busy || void 0, "aria-disabled": busy || void 0, onClick: handleClick, children: [children, shortcut && _jsxs4(_Fragment, { children: [" ", _jsx8(Kbd, { children: shortcut })] })] });
-});
-Button3.displayName = "Button";
-
-// node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
-var Square = styled12(Button3)`
-  &.ant-btn.ant-btn:not(:disabled) { ${({ $tone }) => $tone && `color: ${$tone === "accent" ? COLOR.primary : COLOR.bad};`} }
-`;
-var IconButton = forwardRef2(({ label, icon, size = 32, tone, ...rest }, ref) => _jsx9(Square, { ...rest, ref, size: size === 24 ? "small" : "middle", $tone: tone, icon, "aria-label": label }));
-IconButton.displayName = "IconButton";
 
 // src/TriageOff.tsx
-const __shared_react_41 = globalThis.__AGENT_CREW__.shared["react"];
-const { useState: useState3 } = __shared_react_41;
-const __shared_antd_42 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button4, Flex: Flex2 } = __shared_antd_42;
+const __shared_react_50 = globalThis.__AGENT_CREW__.shared["react"];
+const { useState: useState3 } = __shared_react_50;
+const __shared_antd_51 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert2, Button: Button4, Flex: Flex2 } = __shared_antd_51;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/ButtonGroup.js
-const __shared_styled_components_43 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled13 } = __shared_styled_components_43;
+const __shared_styled_components_52 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled13 } = __shared_styled_components_52;
 var ButtonGroup = styled13.div`
   display: flex;
   flex-wrap: wrap;
@@ -1227,10 +1728,10 @@ var ButtonGroup = styled13.div`
 `;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/EmptyState.js
-const __shared_react_jsx_runtime_44 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx10, jsxs: _jsxs5 } = __shared_react_jsx_runtime_44;
-const __shared_styled_components_45 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled14 } = __shared_styled_components_45;
+const __shared_react_jsx_runtime_53 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx11, jsxs: _jsxs5 } = __shared_react_jsx_runtime_53;
+const __shared_styled_components_54 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled14 } = __shared_styled_components_54;
 var Box3 = styled14.div`
   display: flex;
   flex-direction: column;
@@ -1241,7 +1742,7 @@ var Box3 = styled14.div`
   border-radius: ${RADIUS.modal};
   text-align: center;
 `;
-var Icon = styled14.div`
+var Icon2 = styled14.div`
   display: grid;
   place-items: center;
   width: 48px;
@@ -1267,12 +1768,12 @@ var Help = styled14.p`
   font-size: 12px;
   color: ${COLOR.text2};
 `;
-var EmptyState = ({ title, help, action, icon, command }) => _jsxs5(Box3, { children: [icon && _jsx10(Icon, { "aria-hidden": "true", children: icon }), command && _jsxs5(Command, { children: ["$ ", command] }), _jsx10(Title2, { children: title }), _jsx10(Help, { children: help }), action] });
+var EmptyState = ({ title, help, action, icon, command }) => _jsxs5(Box3, { children: [icon && _jsx11(Icon2, { "aria-hidden": "true", children: icon }), command && _jsxs5(Command, { children: ["$ ", command] }), _jsx11(Title2, { children: title }), _jsx11(Help, { children: help }), action] });
 
 // src/TriageOff.tsx
-const __shared_react_jsx_runtime_46 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_46;
-var Icon2 = () => /* @__PURE__ */ jsxs4(
+const __shared_react_jsx_runtime_55 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_55;
+var Icon3 = () => /* @__PURE__ */ jsxs4(
   "svg",
   {
     width: "24",
@@ -1319,7 +1820,7 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
         /* @__PURE__ */ jsx4(
           EmptyState,
           {
-            icon: /* @__PURE__ */ jsx4(Icon2, {}),
+            icon: /* @__PURE__ */ jsx4(Icon3, {}),
             title: `Triage is off for ${teamName}`,
             help: "Turn it on in Linear (team settings \u2192 Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them.",
             action: /* @__PURE__ */ jsxs4(ButtonGroup, { children: [
@@ -1357,8 +1858,8 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
 };
 
 // src/TriageView.tsx
-const __shared_react_jsx_runtime_47 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: Fragment3, jsx: jsx5, jsxs: jsxs5 } = __shared_react_jsx_runtime_47;
+const __shared_react_jsx_runtime_56 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: Fragment3, jsx: jsx5, jsxs: jsxs5 } = __shared_react_jsx_runtime_56;
 var SLA_COLOR = { none: void 0, ok: void 0, near: "var(--ac-warn)", breached: "var(--ac-bad)" };
 var RowBox = styled15(Flex3)`
   padding: 8px;
@@ -1454,21 +1955,22 @@ var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
                   Button5,
                   {
                     size: "small",
+                    icon: /* @__PURE__ */ jsx5(RightCircleOutlined_default2, {}),
                     onClick: onRun,
-                    children: "\u26A1 triage"
+                    children: "triage"
                   }
                 ),
                 /* @__PURE__ */ jsx5(
-                  Dropdown,
+                  ActionMenu,
                   {
-                    trigger: ["click"],
-                    menu: { items: [{ key: "task", label: "start a task instead" }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) },
+                    label: `More actions for ${issue.key}`,
+                    actions: [{ key: "task", label: "start a task instead", onSelect: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }],
                     children: /* @__PURE__ */ jsx5(
                       IconButton,
                       {
                         size: 24,
                         label: `More actions for ${issue.key}`,
-                        icon: /* @__PURE__ */ jsx5("span", { "aria-hidden": "true", children: "\u25BE" })
+                        icon: /* @__PURE__ */ jsx5(MoreOutlined_default2, {})
                       }
                     )
                   }
@@ -1520,6 +2022,7 @@ var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs5(
               {
                 size: "small",
                 type: "primary",
+                icon: /* @__PURE__ */ jsx5(RightCircleOutlined_default2, {}),
                 disabled: !ctx.newTask,
                 onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)),
                 children: "Start task"
@@ -1551,7 +2054,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide, 
   const [notice, setNotice] = useState4(null);
   const [now, setNow] = useState4(() => Date.now());
   const [syncedAt, setSyncedAt] = useState4();
-  const latest = useRef2(0);
+  const latest = useRef4(0);
   const load = useCallback(async () => {
     if (!team) return;
     const mine = ++latest.current;
@@ -1568,15 +2071,15 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide, 
       if (mine === latest.current) setError(e.message);
     }
   }, [ctx, team, onCount]);
-  useEffect3(() => {
+  useEffect4(() => {
     void load();
   }, [load, reloadKey]);
-  useEffect3(() => {
+  useEffect4(() => {
     const id = setInterval(() => setNow(Date.now()), 15e3);
     return () => clearInterval(id);
   }, []);
   const syncing = !!team && !data && !error;
-  useEffect3(() => {
+  useEffect4(() => {
     onStatus({ team, syncedAt, syncing });
   }, [team, syncedAt, syncing, onStatus]);
   const run = (issue) => {
@@ -1721,8 +2224,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide, 
 };
 
 // src/web.tsx
-const __shared_react_jsx_runtime_48 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx6, jsxs: jsxs6 } = __shared_react_jsx_runtime_48;
+const __shared_react_jsx_runtime_57 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx6, jsxs: jsxs6 } = __shared_react_jsx_runtime_57;
 var LinkedRow = styled16(Flex4)`
   margin-bottom: 12px;
 `;
@@ -1749,7 +2252,7 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
   const [text, setText] = useState5("");
   const [busy, setBusy] = useState5(false);
   const [error, setError] = useState5(null);
-  useEffect4(() => {
+  useEffect5(() => {
     if (!open) return;
     const waiting = takePendingDraft();
     if (waiting) onPick(waiting);
@@ -1834,7 +2337,7 @@ var Tab = ({ ctx }) => {
   const [defaultTeam, setDefaultTeam] = useState5(cached?.defaultTeam);
   const [reload, setReload] = useState5(0);
   const [teamsError, setTeamsError] = useState5(null);
-  const latest = useRef3(0);
+  const latest = useRef5(0);
   const [view, setView] = useState5(readView);
   const [config, setConfig] = useState5(cached?.config ?? { defaultTriageSkill: "triage-investigation", showTriage: true });
   const [mineCount, setMineCount] = useState5(null);
@@ -1854,7 +2357,7 @@ var Tab = ({ ctx }) => {
     if (kept?.config) saveTabCache({ ...kept, config: { ...kept.config, showTriage: false } });
     choose("mine");
   }, [ctx, choose]);
-  useEffect4(() => {
+  useEffect5(() => {
     let armed = 0;
     const onKey = (e) => {
       const el = e.target;
@@ -1921,7 +2424,7 @@ var Tab = ({ ctx }) => {
       if (mine === latest.current) setRefreshing(false);
     }
   }, [load]);
-  useEffect4(() => {
+  useEffect5(() => {
     void refresh(false);
     return ctx.on("created", () => void refresh());
   }, [ctx, refresh]);

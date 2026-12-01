@@ -196,7 +196,7 @@ const Tab = ({ ctx }: TabProps) => {
     setRefreshing(true);
     const running = load(reloadViews);
     const mine = latest.current;
-    // An older call that ends late must not re-enable Sync while a newer one runs.
+    // An older call that ends late must not re-enable Resync while a newer one runs.
     try { await running; } finally { if (mine === latest.current) setRefreshing(false); }
   }, [load]);
 

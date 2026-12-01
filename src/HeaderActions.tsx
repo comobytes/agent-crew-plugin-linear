@@ -17,13 +17,21 @@ const toSyncText = (syncedAt: number | undefined, now: number, syncing: boolean)
 
 type HeaderActionsProps = { linearUrl?: string; syncedAt?: number; syncing: boolean; onSync: () => void };
 
-/** The page header's right side: the link to Linear, how old the shown list is, and Sync. */
+/** The page header's right side: how old the shown list is, Resync, and the link to Linear. */
 export const HeaderActions = ({ linearUrl, syncedAt, syncing, onSync }: HeaderActionsProps) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
   const text = toSyncText(syncedAt, now, syncing);
   return (
     <>
+      {text && <Synced aria-live="polite">{text}</Synced>}
+      <Button
+        size="large"
+        disabled={syncing}
+        onClick={onSync}
+      >
+        resync
+      </Button>
       {linearUrl && (
         <Button
           size="large"
@@ -34,14 +42,6 @@ export const HeaderActions = ({ linearUrl, syncedAt, syncing, onSync }: HeaderAc
           open in Linear ↗
         </Button>
       )}
-      {text && <Synced aria-live="polite">{text}</Synced>}
-      <Button
-        size="large"
-        disabled={syncing}
-        onClick={onSync}
-      >
-        ↻ sync
-      </Button>
     </>
   );
 };
