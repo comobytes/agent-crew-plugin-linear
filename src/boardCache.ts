@@ -11,7 +11,7 @@ export type BoardSnapshot = {
 };
 
 /** What the tab needs to draw itself before Linear answers. */
-export type TabSnapshot = { teams: LinearTeam[]; defaultTeam?: string; config?: { defaultTriageSkill: string; showTriage: boolean } };
+export type TabSnapshot = { teams: LinearTeam[]; defaultTeam?: string; workspaceUrl?: string; config?: { defaultTriageSkill: string; showTriage: boolean } };
 
 const PREFIX = 'linear.cache.';
 const read = <T>(key: string, valid: (v: T) => boolean): T | null => {

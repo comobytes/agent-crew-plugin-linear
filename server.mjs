@@ -19295,6 +19295,7 @@ function createLinearService(repo, getSettings) {
       return issues;
     }
   };
+  const toWorkspaceUrl = (key) => repo.graphql(key, WORKSPACE_QUERY, {}).then((d) => d.organization.urlKey ? `https://linear.app/${encodeURIComponent(d.organization.urlKey)}` : void 0).catch(() => void 0);
   return {
     async status() {
       if (!String(getSettings().apiKey ?? "").trim()) return { configured: false, error: NO_KEY };
@@ -19308,6 +19309,7 @@ function createLinearService(repo, getSettings) {
       }
     },
     teams: () => session(teamsIn),
+    workspaceUrl: async () => toWorkspaceUrl(apiKey()),
     mine: () => session(
       async (s) => fromRawListToInternalIssues(toArrayFromInternalJson(fromTextToInternalJson(await run(s, TOOLS.listIssues, { assignee: "me", includeArchived: false, limit: 30, orderBy: "updatedAt" }))))
     ).then((all) => all.filter((i) => !/^(done|completed|canceled|cancelled|duplicate)$/i.test(i.status))),
@@ -19378,8 +19380,8 @@ function createLinearService(repo, getSettings) {
       const key = apiKey();
       const { team: t, states } = await session((s) => scope(s, team, void 0));
       if (!states.some((st) => st.type === "triage")) {
-        const urlKey = await repo.graphql(key, WORKSPACE_QUERY, {}).then((d) => d.organization.urlKey).catch(() => void 0);
-        return { triageEnabled: false, issues: [], ...urlKey ? { settingsUrl: `https://linear.app/${encodeURIComponent(urlKey)}/settings/teams/${encodeURIComponent(t.key)}/triage` } : {} };
+        const workspaceUrl = await toWorkspaceUrl(key);
+        return { triageEnabled: false, issues: [], ...workspaceUrl ? { settingsUrl: `${workspaceUrl}/settings/teams/${encodeURIComponent(t.key)}/triage` } : {} };
       }
       const issues = [];
       let after = null;
@@ -19434,7 +19436,8 @@ var createLinearPlugin = (repo) => {
       const linear = createLinearService(repo, () => ctx.settings.get());
       ctx.router.get("/status", () => linear.status()).get("/teams", async () => {
         const defaultTeam = String(ctx.settings.get().defaultTeam ?? "").trim();
-        return { teams: await linear.teams(), ...defaultTeam ? { defaultTeam } : {} };
+        const [teams, workspaceUrl] = await Promise.all([linear.teams(), linear.workspaceUrl()]);
+        return { teams, ...defaultTeam ? { defaultTeam } : {}, ...workspaceUrl ? { workspaceUrl } : {} };
       }).get("/states", async (req) => ({ states: await linear.states(req.query.get("team")) })).get("/issues", async (req) => {
         const team = req.query.get("team");
         return { issues: team !== null ? await linear.board(team, req.query.get("states")) : await linear.mine() };

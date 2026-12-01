@@ -46,8 +46,6 @@ export function toVisibleTriage(issues: TriageIssue[], source: TriageSource | nu
     : (since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1));
 }
 
-export const countPastSla = (issues: TriageIssue[], now: number): number => issues.filter((i) => toSlaLevel(i, now) === 'breached').length;
-
 /** New Task for running a skill on the issue: the skill call with the issue key, then the same ticket text as Start Task. */
 export function toSkillDraft(i: LinearIssue, skill: string): NewTaskDraft {
   const draft = toDraftFromInternalIssue(i);
@@ -64,6 +62,13 @@ export async function saveTriageHidden(pluginId: string, send: typeof fetch = fe
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   throw new Error(body.error || `Could not save the setting (HTTP ${res.status})`);
 }
+
+/** What the open view tells the page header: its team, when its list was loaded (epoch ms) and whether it is loading. */
+export type ViewStatus = { team?: string; syncedAt?: number; syncing: boolean };
+
+/** The team's page in Linear for the open view: its triage inbox, or its active issues. */
+export const toLinearViewUrl = (workspaceUrl: string, team: string, view: LinearView): string =>
+  `${workspaceUrl}/team/${encodeURIComponent(team)}/${view === 'triage' ? 'triage' : 'active'}`;
 
 const VIEW_KEY = 'linear.view';
 export type LinearView = 'mine' | 'triage';

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { Alert, Button, Flex, Segmented, Select } from 'antd';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
@@ -12,7 +13,7 @@ import { InlineEmpty } from '@comobytes/agent-crew-ui/InlineEmpty';
 import { TogglePills } from './TogglePills';
 import { createBoardLoader, type BoardState } from './boardLoader';
 import type { LinearIssue, LinearPr, LinearTeam } from './linear.types';
-import { toWaitingText } from './triage';
+import type { ViewStatus } from './triage';
 
 /** Hosts that can open New Task from a tab offer `ctx.newTask`; older ones do not. */
 type CtxWithNewTask = WebPluginContext & { newTask?: (draft: NewTaskDraft) => void };
@@ -238,13 +239,15 @@ type LinearBoardProps = {
   reloadKey: number;
   onRetryTeams: () => void;
   onCount?: (n: number | null) => void;
+  /** The element on the view switch's row where the filters go. */
+  filterSlot: HTMLElement | null;
+  onStatus: (s: ViewStatus) => void;
 };
 
 /** My issues in one team, by workflow state, with PR links and a Start task button. */
-export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }: LinearBoardProps) => {
+export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, filterSlot, onStatus }: LinearBoardProps) => {
   const [board, setBoard] = useState<BoardState>({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
   const [notice, setNotice] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [sort, setSort] = useState(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
   const firstReload = useRef(reloadKey);
@@ -262,7 +265,6 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   }, [loader, teams]);
 
   useEffect(() => { if (reloadKey !== firstReload.current) void loader.refresh(); }, [loader, reloadKey]);
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
 
   const start = (issue: LinearIssue) => {
     const draft = toDraftFromInternalIssue(issue);
@@ -273,7 +275,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
   };
 
   const { team, states, selected, issues, prs, prsFailed, error, refreshing, syncedAt } = board;
-  const synced = syncedAt === undefined ? '' : toWaitingText(syncedAt, Math.max(now, syncedAt));
+  useEffect(() => { onStatus({ team, syncedAt, syncing: refreshing }); }, [team, syncedAt, refreshing, onStatus]);
   // Without teams there is no team to reload yet, so ask for the teams again.
   const retry = () => { if (team) void loader.refresh(); else onRetryTeams(); };
   const shown = issues ? filterByStates(issues, selected ?? []) : null;
@@ -291,45 +293,41 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
     saveSort(s);
     setSort(s);
   };
+  const filters = (
+    <>
+      <Flex
+        gap={8}
+        align="center"
+        wrap
+        justify="flex-end"
+        role="group"
+        aria-label="Sort cards"
+      >
+        {sort !== 'updated' && !hasSortValues(shown ?? []) && <Prompt $warn>Linear’s order is unavailable for some cards; try sync</Prompt>}
+        <Prompt>sort</Prompt>
+        <Segmented<(typeof SORTS)[number]>
+          value={sort}
+          onChange={changeSort}
+          options={SORTS.map((s) => ({ value: s, label: s === 'updated' ? 'last updated' : s }))}
+        />
+      </Flex>
+      <TeamSelect
+        value={team}
+        onChange={selectTeam}
+        options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
+        placeholder="Team"
+        aria-label={teamName ? `Team ${teamName}` : 'Team'}
+      />
+    </>
+  );
   return (
     <Board>
+      {filterSlot && createPortal(filters, filterSlot)}
       <Flex
         vertical
         gap={16}
       >
         <Subtitle>my issues{count !== undefined ? ` · ${count} issues · ${columns.length} states` : ''}</Subtitle>
-        <Flex
-          gap={8}
-          align="center"
-          wrap
-          justify="flex-end"
-        >
-          <TeamSelect
-            value={team}
-            onChange={selectTeam}
-            options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
-            placeholder="Team"
-            aria-label={teamName ? `Team ${teamName}` : 'Team'}
-          />
-          {synced && <Prompt aria-live="polite">synced {synced === 'just now' ? synced : `${synced} ago`}{refreshing ? ' · refreshing…' : ''}</Prompt>}
-          <Button onClick={retry}>↻ refresh</Button>
-        </Flex>
-        <Flex
-          gap={8}
-          align="center"
-          wrap
-          justify="flex-end"
-          role="group"
-          aria-label="Sort cards"
-        >
-          {sort !== 'updated' && !hasSortValues(shown ?? []) && <Prompt $warn>Linear’s order is unavailable for some cards; try refresh</Prompt>}
-          <Prompt>sort</Prompt>
-          <Segmented<(typeof SORTS)[number]>
-            value={sort}
-            onChange={changeSort}
-            options={SORTS.map((s) => ({ value: s, label: s === 'updated' ? 'last updated' : s }))}
-          />
-        </Flex>
         {!!states.length && (
           <StateBar
             gap={8}

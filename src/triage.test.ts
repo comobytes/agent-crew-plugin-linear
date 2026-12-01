@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TriageIssue } from './linear.types.js';
-import { countPastSla, saveTriageHidden, toSkillDraft, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
+import { saveTriageHidden, toLinearViewUrl, toSkillDraft, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingText } from './triage.js';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const t = (n: number, extra: Partial<TriageIssue> = {}): TriageIssue => ({ id: `${n}`, key: `AGE-${n}`, title: `T${n}`, status: 'Triage', priority: 'No priority', team: 'AGE', source: 'linear', ...extra });
@@ -11,7 +11,11 @@ test('SLA level follows Linear fields only', () => {
   assert.equal(toSlaLevel(t(1, { slaBreachesAt: '2026-11-25T00:00:00Z' }), NOW), 'ok');
   assert.equal(toSlaLevel(t(1, { slaBreachesAt: '2026-11-25T00:00:00Z', slaHighRiskAt: '2026-11-24T10:00:00Z' }), NOW), 'near');
   assert.equal(toSlaLevel(t(1, { slaBreachesAt: '2026-11-24T11:00:00Z' }), NOW), 'breached');
-  assert.equal(countPastSla([t(1, { slaBreachesAt: '2026-11-24T11:00:00Z' }), t(2)], NOW), 1);
+});
+
+test('the Linear link follows the open view', () => {
+  assert.equal(toLinearViewUrl('https://linear.app/acme', 'AGE', 'mine'), 'https://linear.app/acme/team/AGE/active');
+  assert.equal(toLinearViewUrl('https://linear.app/acme', 'AGE', 'triage'), 'https://linear.app/acme/team/AGE/triage');
 });
 
 test('waiting time text', () => {

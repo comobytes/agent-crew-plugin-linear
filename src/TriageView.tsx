@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import styled from 'styled-components';
@@ -7,7 +8,7 @@ import { IconButton } from '@comobytes/agent-crew-ui/IconButton';
 import { pickTeam, readTeam, saveTeam, toDraftFromInternalIssue } from './board';
 import type { LinearTeam, TriageIssue, TriageList, TriageSource } from './linear.types';
 import {
-  countPastSla, SOURCE_LABELS, toSkillDraft, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingSince, toWaitingText, type TriageSort,
+  SOURCE_LABELS, toSkillDraft, toSlaLevel, toSourceCounts, toVisibleTriage, toWaitingSince, toWaitingText, type TriageSort, type ViewStatus,
 } from './triage';
 import { TriageOff } from './TriageOff';
 
@@ -169,10 +170,13 @@ type TriageViewProps = {
   reloadKey: number;
   onCount: (n: number | null) => void;
   onHide: () => Promise<void>;
+  /** The element on the view switch's row where the team selector goes. */
+  filterSlot: HTMLElement | null;
+  onStatus: (s: ViewStatus) => void;
 };
 
 /** The team's Triage inbox: filters, a row action that opens New Task with a triage skill, and the issue's detail. */
-export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }: TriageViewProps) => {
+export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide, filterSlot, onStatus }: TriageViewProps) => {
   const [team, setTeam] = useState<string | undefined>(() => pickTeam(teams, readTeam(), defaultTeam));
   const [data, setData] = useState<TriageList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -181,20 +185,30 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [syncedAt, setSyncedAt] = useState<number>();
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
     if (!team) return;
+    // A late answer for an earlier load (another team) is dropped.
+    const mine = ++latest.current;
     setData(null);
+    setSyncedAt(undefined);
     setError(null);
     try {
       const out = await ctx.api<TriageList>(`/triage?team=${encodeURIComponent(team)}`);
+      if (mine !== latest.current) return;
       setData(out);
+      setSyncedAt(Date.now());
       onCount(out.triageEnabled ? out.issues.length : null);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { if (mine === latest.current) setError((e as Error).message); }
   }, [ctx, team, onCount]);
 
   useEffect(() => { void load(); }, [load, reloadKey]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(id); }, []);
+
+  const syncing = !!team && !data && !error;
+  useEffect(() => { onStatus({ team, syncedAt, syncing }); }, [team, syncedAt, syncing, onStatus]);
 
   const run = (issue: TriageIssue) => {
     if (ctx.newTask) ctx.newTask(toSkillDraft(issue, skill));
@@ -204,7 +218,6 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
   const issues = data?.issues ?? [];
   const visible = useMemo(() => toVisibleTriage([...issues], source, sort), [issues, source, sort]);
   const current = issues.find((i) => i.key === selected);
-  const past = countPastSla(issues, now);
 
   const selectTeam = (k: string) => {
     saveTeam(k);
@@ -218,29 +231,15 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
       vertical
       gap={12}
     >
-      <Flex
-        gap={8}
-        align="center"
-        wrap
-      >
-        <Typography.Text
-          type="secondary"
-          code
-        >
-          $ linear issues --team {team ?? ''} --state triage
-        </Typography.Text>
+      {filterSlot && createPortal(
         <TeamSelect
           value={team}
           onChange={selectTeam}
           options={teams.map((t) => ({ value: t.key, label: `${t.key} · ${t.name}` }))}
-        />
-        <Button
-          size="small"
-          onClick={() => void load()}
-        >
-          Refresh
-        </Button>
-      </Flex>
+          aria-label="Team"
+        />,
+        filterSlot,
+      )}
       {notice && (
         <Alert
           type="info"
@@ -275,12 +274,6 @@ export const TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount,
       )}
       {data?.triageEnabled && (issues.length === 0 ? <Empty description="Nothing waiting in triage" /> : (
         <>
-          <Alert
-            type="warning"
-            showIcon
-            message={`${issues.length} issue${issues.length === 1 ? '' : 's'} waiting in ${team}'s triage${past ? ` · ${past} past its SLA` : ''}`}
-            description="Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
-          />
           <Flex
             gap={6}
             wrap
