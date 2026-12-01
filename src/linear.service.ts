@@ -3,6 +3,7 @@ import {
   fromTextToInternalJson, toArrayFromInternalJson, toDefaultStateIds, toKeyFromInternalInput, toOrderedStates, toPageFromInternalJson, toPositionsFromRawStates,
   toPriorityFromInternalInput, toSortValuesFromRawIssue, type SortValues,
 } from './linear.mappers.js';
+import type { PrAttachment } from './prSync.js';
 import type { LinearRepository, LinearSession } from './linear.repository.js';
 import type { LinearCreateInput, LinearIssue, LinearPr, LinearState, LinearStatus, LinearTeam, TriageList } from './linear.types.js';
 
@@ -48,6 +49,11 @@ const TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
     }
     pageInfo { hasNextPage endCursor }
   }
+}`;
+
+/** Not `attachmentCreate`: this one lets Linear's GitHub / GitLab integration recognise the PR. */
+const LINK_PR_MUTATION = `mutation LinkPr($issueId: String!, $url: String!, $title: String) {
+  attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success }
 }`;
 
 const WORKSPACE_QUERY = `query Workspace { organization { urlKey } }`;
@@ -233,6 +239,12 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
         after = data.issues.pageInfo.endCursor;
       }
       return { triageEnabled: true, issues };
+    },
+
+    /** Attaches a pull request to a ticket, by its key. */
+    attachPr: async ({ key, url, title }: PrAttachment): Promise<void> => {
+      const data = await repo.graphql<{ attachmentLinkURL?: { success?: boolean } }>(apiKey(), LINK_PR_MUTATION, { issueId: key, url, title });
+      if (!data.attachmentLinkURL?.success) throw new Error('Linear did not confirm the attachment');
     },
 
     issue: (rawKey: unknown): Promise<LinearIssue> => {

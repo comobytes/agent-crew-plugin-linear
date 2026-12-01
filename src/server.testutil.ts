@@ -14,6 +14,7 @@ export function setupPlugin(def: PluginDefinition, settings: Record<string, stri
   const ctx = {
     id: 'test', router, settings: { get: () => settings }, emit: () => {},
     log: { info: () => {}, warn: () => {}, error: () => {} },
+    runs: { list: () => [], onStatus: () => () => {} },
     agentTools: { add: (...ts: PluginAgentTool[]) => { for (const t of ts) tools[t.name] = t; } },
   } as unknown as PluginContext;
   def.setup(ctx);
