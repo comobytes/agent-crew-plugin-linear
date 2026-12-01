@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Alert, Button, Dropdown, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
+import { Alert, Button, Empty, Flex, Select, Skeleton, Space, Typography } from 'antd';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import styled from 'styled-components';
+import { MoreOutlined, RightCircleOutlined } from '@ant-design/icons';
+import { ActionMenu } from '@comobytes/agent-crew-ui/ActionMenu';
 import { FilterPills } from '@comobytes/agent-crew-ui/FilterPills';
 import { IconButton } from '@comobytes/agent-crew-ui/IconButton';
 import { pickTeam, readTeam, saveTeam, toDraftFromInternalIssue } from './board';
@@ -97,20 +99,21 @@ const Row = ({ issue, now, selected, ctx, onSelect, onRun }: RowProps) => {
         <Space.Compact>
           <Button
             size="small"
+            icon={<RightCircleOutlined />}
             onClick={onRun}
           >
-            ⚡ triage
+            triage
           </Button>
-          <Dropdown
-            trigger={['click']}
-            menu={{ items: [{ key: 'task', label: 'start a task instead' }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }}
+          <ActionMenu
+            label={`More actions for ${issue.key}`}
+            actions={[{ key: 'task', label: 'start a task instead', onSelect: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) }]}
           >
             <IconButton
               size={24}
               label={`More actions for ${issue.key}`}
-              icon={<span aria-hidden="true">▾</span>}
+              icon={<MoreOutlined />}
             />
-          </Dropdown>
+          </ActionMenu>
         </Space.Compact>
         {issue.url && (
           <SmallLink
@@ -143,6 +146,7 @@ const Detail = ({ issue, ctx }: DetailProps) => (
       <Button
         size="small"
         type="primary"
+        icon={<RightCircleOutlined />}
         disabled={!ctx.newTask}
         onClick={() => ctx.newTask?.(toDraftFromInternalIssue(issue))}
       >

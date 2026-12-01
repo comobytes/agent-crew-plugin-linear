@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { Alert, Button, Flex, Segmented, Select } from 'antd';
+import { RightCircleOutlined } from '@ant-design/icons';
 import type { NewTaskDraft, WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import {
   filterByStates, groupIssuesByState, hasSortValues, pickTeam, readSort, readTeam, saveSort, saveTeam, setPendingDraft, sortIssues, SORTS, toDraftFromInternalIssue, toPrText,
@@ -34,10 +35,6 @@ const Board = styled.div`
 const Prompt = styled.span<{ $warn?: boolean }>`
   color: ${({ $warn }) => ($warn ? 'var(--ac-warn)' : 'var(--ac-muted)')};
   font-size: 12px;
-`;
-
-const Subtitle = styled(Prompt)`
-  font-size: 13px;
 `;
 
 const TeamSelect = styled(Select<string>)`
@@ -182,9 +179,10 @@ const IssueCard = ({ issue, prs, prsFailed, onStart }: IssueCardProps) => (
     <CardActions>
       <Button
         size="small"
+        icon={<RightCircleOutlined />}
         onClick={() => onStart(issue)}
       >
-        ▷ start task
+        start task
       </Button>
     </CardActions>
   </Card>
@@ -303,7 +301,7 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         role="group"
         aria-label="Sort cards"
       >
-        {sort !== 'updated' && !hasSortValues(shown ?? []) && <Prompt $warn>Linear’s order is unavailable for some cards; try sync</Prompt>}
+        {sort !== 'updated' && !hasSortValues(shown ?? []) && <Prompt $warn>Linear’s order is unavailable for some cards; try resync</Prompt>}
         <Prompt>sort</Prompt>
         <Segmented<(typeof SORTS)[number]>
           value={sort}
@@ -327,7 +325,6 @@ export const LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, 
         vertical
         gap={16}
       >
-        <Subtitle>my issues{count !== undefined ? ` · ${count} issues · ${columns.length} states` : ''}</Subtitle>
         {!!states.length && (
           <StateBar
             gap={8}
