@@ -38,6 +38,11 @@ test('/teams reports the default team setting', async () => {
   assert.deepEqual(await call('GET /teams'), { teams, defaultTeam: 'OPS' });
 });
 
+test('/teams adds the workspace link when Linear gives it', async () => {
+  const { call } = setup({ graphql: () => ({ organization: { urlKey: 'acme' } }) });
+  assert.deepEqual(await call('GET /teams'), { teams, workspaceUrl: 'https://linear.app/acme' });
+});
+
 test('/states returns the workflow states of the team (by key, case-insensitive)', async () => {
   const { call, calls } = setup();
   const out = (await call('GET /states', 'team=age')) as { states: unknown[] };

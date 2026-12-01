@@ -1,15 +1,15 @@
 // src/web.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback: useCallback2, useEffect: useEffect3, useRef: useRef2, useState: useState4 } = __shared_react_0;
+const { useCallback: useCallback2, useEffect: useEffect4, useRef: useRef3, useState: useState5 } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert4, AutoComplete, Button: Button5, Card: Card2, Flex: Flex4, Segmented: Segmented2, Skeleton: Skeleton3, Tag, Typography: Typography2 } = __shared_antd_1;
+const { Alert: Alert4, AutoComplete, Button: Button6, Card: Card2, Flex: Flex4, Segmented: Segmented2, Skeleton: Skeleton3, Tag, Typography: Typography2 } = __shared_antd_1;
 
 // node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
 
 // src/web.tsx
 const __shared_styled_components_2 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled15 = __shared_styled_components_2.default ?? __shared_styled_components_2;
+const styled16 = __shared_styled_components_2.default ?? __shared_styled_components_2;
 
 // src/boardCache.ts
 var PREFIX = "linear.cache.";
@@ -128,27 +128,141 @@ var saveTeam = (key) => {
   }
 };
 
-// src/LinearBoard.tsx
+// src/HeaderActions.tsx
 const __shared_react_3 = globalThis.__AGENT_CREW__.shared["react"];
-const { useEffect, useMemo, useRef, useState } = __shared_react_3;
-const __shared_styled_components_4 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled6 = __shared_styled_components_4.default ?? __shared_styled_components_4;
-const __shared_antd_5 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert, Button, Flex, Segmented, Select } = __shared_antd_5;
+const { useEffect, useState } = __shared_react_3;
+const __shared_antd_4 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button } = __shared_antd_4;
+const __shared_styled_components_5 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled = __shared_styled_components_5.default ?? __shared_styled_components_5;
+
+// src/triage.ts
+var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
+var ms = (iso) => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? void 0 : t;
+};
+var toWaitingSince = (i) => ms(i.startedTriageAt) ?? ms(i.createdAt);
+function toSlaLevel(i, now) {
+  const breach = ms(i.slaBreachesAt);
+  if (breach === void 0) return "none";
+  if (now >= breach) return "breached";
+  const risk = [ms(i.slaMediumRiskAt), ms(i.slaHighRiskAt)].filter((t) => t !== void 0);
+  return risk.some((t) => now >= t) ? "near" : "ok";
+}
+function toWaitingText(since, now) {
+  if (since === void 0) return "";
+  const m = Math.max(0, Math.floor((now - since) / 6e4));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m`;
+  if (m < 60 * 24) return `${Math.floor(m / 60)}h`;
+  return `${Math.floor(m / 60 / 24)}d`;
+}
+var toSourceCounts = (issues) => Object.keys(SOURCE_LABELS).flatMap((source) => {
+  const count = issues.filter((i) => i.source === source).length;
+  return count ? [{ source, count }] : [];
+});
+var PRIORITY_RANK = { Urgent: 1, High: 2, Medium: 3, Low: 4, "No priority": 5 };
+function toVisibleTriage(issues, source, sort) {
+  const since = (i) => toWaitingSince(i) ?? Number.POSITIVE_INFINITY;
+  const byPriority = (i) => PRIORITY_RANK[i.priority] ?? 5;
+  return issues.filter((i) => source === null || i.source === source).sort((a, b) => sort === "newest" ? since(b) === since(a) ? 0 : since(b) - since(a) || 0 : sort === "priority" ? byPriority(a) - byPriority(b) || since(a) - since(b) : since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1);
+}
+function toSkillDraft(i, skill) {
+  const draft = toDraftFromInternalIssue(i);
+  return { ...draft, problem: `/${skill} ${i.key}
+
+${draft.problem}` };
+}
+async function saveTriageHidden(pluginId, send = fetch) {
+  const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ showTriage: false }) });
+  if (res.ok) return;
+  const body = await res.json().catch(() => ({}));
+  throw new Error(body.error || `Could not save the setting (HTTP ${res.status})`);
+}
+var toLinearViewUrl = (workspaceUrl, team, view) => `${workspaceUrl}/team/${encodeURIComponent(team)}/${view === "triage" ? "triage" : "active"}`;
+var VIEW_KEY = "linear.view";
+var readView = () => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "triage" ? "triage" : "mine";
+  } catch {
+    return "mine";
+  }
+};
+var saveView = (v) => {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+  }
+};
+
+// src/HeaderActions.tsx
+const __shared_react_jsx_runtime_6 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment, jsx, jsxs } = __shared_react_jsx_runtime_6;
+var Synced = styled.span`
+  color: var(--ac-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+`;
+var toSyncText = (syncedAt, now, syncing) => {
+  const age = syncedAt === void 0 ? "" : toWaitingText(syncedAt, Math.max(now, syncedAt));
+  const synced = age && `synced ${age === "just now" ? age : `${age} ago`}`;
+  return [synced, syncing ? "syncing\u2026" : ""].filter(Boolean).join(" \xB7 ");
+};
+var HeaderActions = ({ linearUrl, syncedAt, syncing, onSync }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 3e4);
+    return () => clearInterval(id);
+  }, []);
+  const text = toSyncText(syncedAt, now, syncing);
+  return /* @__PURE__ */ jsxs(Fragment, { children: [
+    linearUrl && /* @__PURE__ */ jsx(
+      Button,
+      {
+        size: "large",
+        href: linearUrl,
+        target: "_blank",
+        rel: "noreferrer",
+        children: "open in Linear \u2197"
+      }
+    ),
+    text && /* @__PURE__ */ jsx(Synced, { "aria-live": "polite", children: text }),
+    /* @__PURE__ */ jsx(
+      Button,
+      {
+        size: "large",
+        disabled: syncing,
+        onClick: onSync,
+        children: "\u21BB sync"
+      }
+    )
+  ] });
+};
+
+// src/LinearBoard.tsx
+const __shared_react_7 = globalThis.__AGENT_CREW__.shared["react"];
+const { useEffect: useEffect2, useMemo, useRef, useState: useState2 } = __shared_react_7;
+const __shared_react_dom_8 = globalThis.__AGENT_CREW__.shared["react-dom"];
+const { createPortal } = __shared_react_dom_8;
+const __shared_styled_components_9 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled7 = __shared_styled_components_9.default ?? __shared_styled_components_9;
+const __shared_antd_10 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert, Button: Button2, Flex, Segmented, Select } = __shared_antd_10;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/BoardSkeleton.js
-const __shared_react_jsx_runtime_6 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx2, jsxs: _jsxs } = __shared_react_jsx_runtime_6;
-const __shared_styled_components_7 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled2 } = __shared_styled_components_7;
+const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx2, jsxs: _jsxs } = __shared_react_jsx_runtime_11;
+const __shared_styled_components_12 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled3 } = __shared_styled_components_12;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Skeleton.js
-const __shared_react_jsx_runtime_8 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx } = __shared_react_jsx_runtime_8;
-const __shared_antd_9 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Skeleton } = __shared_antd_9;
-const __shared_styled_components_10 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled } = __shared_styled_components_10;
+const __shared_react_jsx_runtime_13 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx } = __shared_react_jsx_runtime_13;
+const __shared_antd_14 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Skeleton } = __shared_antd_14;
+const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled2 } = __shared_styled_components_15;
 
 // node_modules/@comobytes/agent-crew-ui/dist/theme/palettes.js
 var PALETTES = {
@@ -262,7 +376,7 @@ var RADIUS = {
 };
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Skeleton.js
-var Block = styled.div`
+var Block = styled2.div`
   width: ${({ $width }) => typeof $width === "number" ? `${$width}px` : $width};
   max-width: 100%;
   flex-shrink: 0;
@@ -285,14 +399,14 @@ var Block = styled.div`
   }
 `;
 var SkeletonBlock = ({ width = "100%", height = 10, shape = "line" }) => _jsx(Block, { $width: width, $height: height, $shape: shape, "aria-hidden": "true", children: _jsx(Skeleton.Input, { active: true, block: true }) });
-var Region = styled.div`
+var Region = styled2.div`
   display: flex;
   flex-direction: column;
   gap: ${({ $gap }) => $gap}px;
   min-width: 0;
 `;
 var SkeletonRegion = ({ gap = 14, children }) => _jsx(Region, { $gap: gap, role: "status", "aria-label": "Loading", "aria-busy": "true", children });
-var SkeletonCard = styled.div`
+var SkeletonCard = styled2.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -302,7 +416,7 @@ var SkeletonCard = styled.div`
   border: 1px solid ${COLOR.line};
   border-radius: ${RADIUS.card};
 `;
-var SkeletonGrid = styled.div`
+var SkeletonGrid = styled2.div`
   display: grid;
   grid-template-columns: ${({ $cols }) => $cols};
   gap: 16px;
@@ -311,23 +425,23 @@ var SkeletonGrid = styled.div`
 `;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/BoardSkeleton.js
-var Board = styled2.div`
+var Board = styled3.div`
   display: grid;
   grid-template-columns: repeat(${({ $count }) => $count}, minmax(180px, 1fr));
   gap: 10px;
   overflow: hidden;
 `;
-var Title = styled2.h3`
+var Title = styled3.h3`
   margin: 0;
   font-size: 12px;
 `;
 var BoardSkeleton = ({ titles, columns = titles?.length ?? 3 }) => _jsx2(SkeletonRegion, { children: _jsx2(Board, { $count: columns, children: Array.from({ length: columns }, (_, i) => _jsxs(SkeletonCard, { children: [titles?.[i] ? _jsx2(Title, { children: titles[i] }) : _jsx2(SkeletonBlock, { width: 60 }), [0, 1, 2].map((card) => _jsxs(SkeletonCard, { children: [_jsx2(SkeletonBlock, { width: "90%" }), _jsx2(SkeletonBlock, { width: "50%" })] }, card))] }, i)) }) });
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Chip.js
-const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx3 } = __shared_react_jsx_runtime_11;
-const __shared_styled_components_12 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { css, styled: styled3 } = __shared_styled_components_12;
+const __shared_react_jsx_runtime_16 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx3 } = __shared_react_jsx_runtime_16;
+const __shared_styled_components_17 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { css, styled: styled4 } = __shared_styled_components_17;
 var CHIP_TONES = {
   accent: { fg: COLOR.primary, bg: COLOR.tintAccentBg, line: COLOR.tintAccentLine },
   blue: { fg: COLOR.blue, bg: COLOR.tintBlueBg, line: COLOR.tintBlueLine },
@@ -339,7 +453,7 @@ var CHIP_TONES = {
   neutral: { fg: COLOR.text2, bg: COLOR.panelRaised, line: COLOR.lineStrong },
   muted: { fg: COLOR.muted, bg: COLOR.panel, line: COLOR.line }
 };
-var Box = styled3.span`
+var Box = styled4.span`
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -359,11 +473,11 @@ var Box = styled3.span`
 var Chip = ({ tone = "neutral", title, large = false, children }) => _jsx3(Box, { $tone: tone, $large: large, title, children });
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/InlineEmpty.js
-const __shared_react_jsx_runtime_13 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx4 } = __shared_react_jsx_runtime_13;
-const __shared_styled_components_14 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled4 } = __shared_styled_components_14;
-var Box2 = styled4.p`
+const __shared_react_jsx_runtime_18 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx4 } = __shared_react_jsx_runtime_18;
+const __shared_styled_components_19 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled5 } = __shared_styled_components_19;
+var Box2 = styled5.p`
   margin: 0;
   padding: 18px 14px;
   text-align: center;
@@ -376,16 +490,16 @@ var Box2 = styled4.p`
 var InlineEmpty = ({ children }) => _jsx4(Box2, { children });
 
 // src/TogglePills.tsx
-const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled5 = __shared_styled_components_15.default ?? __shared_styled_components_15;
-const __shared_react_jsx_runtime_16 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx, jsxs } = __shared_react_jsx_runtime_16;
-var Row = styled5.div`
+const __shared_styled_components_20 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled6 = __shared_styled_components_20.default ?? __shared_styled_components_20;
+const __shared_react_jsx_runtime_21 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_21;
+var Row = styled6.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 `;
-var Pill = styled5.label`
+var Pill = styled6.label`
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -403,17 +517,17 @@ var Pill = styled5.label`
   & > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   & em { font-style: normal; color: var(--ac-muted); }
 `;
-var TogglePills = ({ label, options }) => /* @__PURE__ */ jsx(
+var TogglePills = ({ label, options }) => /* @__PURE__ */ jsx2(
   Row,
   {
     role: "group",
     "aria-label": label,
-    children: options.map((o) => /* @__PURE__ */ jsxs(
+    children: options.map((o) => /* @__PURE__ */ jsxs2(
       Pill,
       {
         $on: o.on,
         children: [
-          /* @__PURE__ */ jsx(
+          /* @__PURE__ */ jsx2(
             "input",
             {
               type: "checkbox",
@@ -423,7 +537,7 @@ var TogglePills = ({ label, options }) => /* @__PURE__ */ jsx(
           ),
           o.label,
           " ",
-          o.count !== void 0 && /* @__PURE__ */ jsx("em", { children: o.count })
+          o.count !== void 0 && /* @__PURE__ */ jsx2("em", { children: o.count })
         ]
       },
       o.key
@@ -522,102 +636,42 @@ function createBoardLoader(api, onChange, cache) {
   };
 }
 
-// src/triage.ts
-var SOURCE_LABELS = { sentry: "Sentry", slack: "Slack", github: "GitHub", email: "email", linear: "created in Linear" };
-var ms = (iso) => {
-  const t = iso ? Date.parse(iso) : NaN;
-  return Number.isNaN(t) ? void 0 : t;
-};
-var toWaitingSince = (i) => ms(i.startedTriageAt) ?? ms(i.createdAt);
-function toSlaLevel(i, now) {
-  const breach = ms(i.slaBreachesAt);
-  if (breach === void 0) return "none";
-  if (now >= breach) return "breached";
-  const risk = [ms(i.slaMediumRiskAt), ms(i.slaHighRiskAt)].filter((t) => t !== void 0);
-  return risk.some((t) => now >= t) ? "near" : "ok";
-}
-function toWaitingText(since, now) {
-  if (since === void 0) return "";
-  const m = Math.max(0, Math.floor((now - since) / 6e4));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m`;
-  if (m < 60 * 24) return `${Math.floor(m / 60)}h`;
-  return `${Math.floor(m / 60 / 24)}d`;
-}
-var toSourceCounts = (issues) => Object.keys(SOURCE_LABELS).flatMap((source) => {
-  const count = issues.filter((i) => i.source === source).length;
-  return count ? [{ source, count }] : [];
-});
-var PRIORITY_RANK = { Urgent: 1, High: 2, Medium: 3, Low: 4, "No priority": 5 };
-function toVisibleTriage(issues, source, sort) {
-  const since = (i) => toWaitingSince(i) ?? Number.POSITIVE_INFINITY;
-  const byPriority = (i) => PRIORITY_RANK[i.priority] ?? 5;
-  return issues.filter((i) => source === null || i.source === source).sort((a, b) => sort === "newest" ? since(b) === since(a) ? 0 : since(b) - since(a) || 0 : sort === "priority" ? byPriority(a) - byPriority(b) || since(a) - since(b) : since(a) === since(b) ? 0 : since(a) < since(b) ? -1 : 1);
-}
-var countPastSla = (issues, now) => issues.filter((i) => toSlaLevel(i, now) === "breached").length;
-function toSkillDraft(i, skill) {
-  const draft = toDraftFromInternalIssue(i);
-  return { ...draft, problem: `/${skill} ${i.key}
-
-${draft.problem}` };
-}
-async function saveTriageHidden(pluginId, send = fetch) {
-  const res = await send(`/api/plugins/${encodeURIComponent(pluginId)}/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ showTriage: false }) });
-  if (res.ok) return;
-  const body = await res.json().catch(() => ({}));
-  throw new Error(body.error || `Could not save the setting (HTTP ${res.status})`);
-}
-var VIEW_KEY = "linear.view";
-var readView = () => {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "triage" ? "triage" : "mine";
-  } catch {
-    return "mine";
-  }
-};
-var saveView = (v) => {
-  try {
-    localStorage.setItem(VIEW_KEY, v);
-  } catch {
-  }
-};
-
 // src/LinearBoard.tsx
-const __shared_react_jsx_runtime_17 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_17;
+const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: Fragment2, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_22;
 var PR_TONES = { open: "accent", draft: "neutral", merged: "violet", closed: "red" };
 var COLUMN_TAG = { triage: "TRIAGE", backlog: "BACKLOG", unstarted: "UNSTARTED", started: "STARTED", completed: "COMPLETED", canceled: "CANCELED" };
 var MUTED_DOT = "var(--ac-muted)";
 var STATE_DOT = { triage: MUTED_DOT, backlog: MUTED_DOT, unstarted: "var(--ac-text)", started: "var(--ac-warn)", completed: "var(--ac-primary)", canceled: MUTED_DOT };
-var Board2 = styled6.div`
+var Board2 = styled7.div`
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--ac-text);
   & * { font-family: inherit; }
 `;
-var Prompt = styled6.span`
+var Prompt = styled7.span`
   color: ${({ $warn }) => $warn ? "var(--ac-warn)" : "var(--ac-muted)"};
   font-size: 12px;
 `;
-var Subtitle = styled6(Prompt)`
+var Subtitle = styled7(Prompt)`
   font-size: 13px;
 `;
-var TeamSelect = styled6(Select)`
+var TeamSelect = styled7(Select)`
   && { width: 220px; }
 `;
-var StateBar = styled6(Flex)`
+var StateBar = styled7(Flex)`
   border: 1px solid var(--ac-line);
   border-radius: var(--ac-radius-card, 8px);
   padding: 10px 14px;
   background: var(--ac-panel);
 `;
-var Dot = styled6.span`
+var Dot = styled7.span`
   color: ${({ $type }) => STATE_DOT[$type] ?? MUTED_DOT};
 `;
-var Columns = styled6(Flex)`
+var Columns = styled7(Flex)`
   overflow-x: auto;
   padding-bottom: 8px;
 `;
-var Column = styled6.div`
+var Column = styled7.div`
   border: 1px solid var(--ac-line);
   border-radius: var(--ac-radius-card, 8px);
   padding: 14px;
@@ -625,7 +679,7 @@ var Column = styled6.div`
   min-width: 272px;
   flex: 0 0 272px;
 `;
-var ColumnHeader = styled6.div`
+var ColumnHeader = styled7.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -633,7 +687,7 @@ var ColumnHeader = styled6.div`
   font-weight: 700;
   & small { color: var(--ac-muted); font-size: 10px; letter-spacing: .08em; font-weight: 400; }
 `;
-var Card = styled6.div`
+var Card = styled7.div`
   border: 1px solid var(--ac-line);
   border-radius: var(--ac-radius-card, 8px);
   padding: 12px;
@@ -643,18 +697,18 @@ var Card = styled6.div`
   gap: 8px;
   &:hover { border-color: var(--ac-lineStrong); }
 `;
-var Key = styled6.span`
+var Key = styled7.span`
   color: var(--ac-muted);
   font-size: 11px;
   & a { color: var(--ac-muted); }
   & a:hover { color: var(--ac-primary); }
 `;
-var IssueTitle = styled6.div`
+var IssueTitle = styled7.div`
   font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
 `;
-var CardActions = styled6.div`
+var CardActions = styled7.div`
   border-top: 1px dashed var(--ac-line);
   padding-top: 8px;
   display: flex;
@@ -662,16 +716,16 @@ var CardActions = styled6.div`
   gap: 8px;
   flex-wrap: wrap;
 `;
-var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs2(Card, { children: [
-  /* @__PURE__ */ jsxs2(
+var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs3(Card, { children: [
+  /* @__PURE__ */ jsxs3(
     Flex,
     {
       gap: 8,
       align: "center",
       justify: "space-between",
       children: [
-        /* @__PURE__ */ jsxs2(Key, { children: [
-          issue.url ? /* @__PURE__ */ jsx2(
+        /* @__PURE__ */ jsxs3(Key, { children: [
+          issue.url ? /* @__PURE__ */ jsx3(
             "a",
             {
               href: issue.url,
@@ -682,7 +736,7 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs2(Ca
           ) : issue.key,
           issue.priority ? ` \xB7 ${issue.priority}` : ""
         ] }),
-        issue.url && /* @__PURE__ */ jsx2(
+        issue.url && /* @__PURE__ */ jsx3(
           Key,
           {
             as: "a",
@@ -696,13 +750,13 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs2(Ca
       ]
     }
   ),
-  /* @__PURE__ */ jsx2(IssueTitle, { children: issue.title }),
-  !!issue.labels?.length && /* @__PURE__ */ jsx2(
+  /* @__PURE__ */ jsx3(IssueTitle, { children: issue.title }),
+  !!issue.labels?.length && /* @__PURE__ */ jsx3(
     Flex,
     {
       gap: 4,
       wrap: true,
-      children: issue.labels.map((l) => /* @__PURE__ */ jsx2(
+      children: issue.labels.map((l) => /* @__PURE__ */ jsx3(
         Chip,
         {
           tone: "violet",
@@ -712,29 +766,29 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs2(Ca
       ))
     }
   ),
-  (prs.length > 0 || prsFailed) && /* @__PURE__ */ jsxs2(
+  (prs.length > 0 || prsFailed) && /* @__PURE__ */ jsxs3(
     Flex,
     {
       gap: 6,
       wrap: true,
       align: "center",
       children: [
-        prs.map((pr) => /* @__PURE__ */ jsx2(
+        prs.map((pr) => /* @__PURE__ */ jsx3(
           "a",
           {
             href: pr.url,
             target: "_blank",
             rel: "noreferrer",
-            children: /* @__PURE__ */ jsx2(Chip, { tone: pr.state ? PR_TONES[pr.state] : void 0, children: toPrText(pr) })
+            children: /* @__PURE__ */ jsx3(Chip, { tone: pr.state ? PR_TONES[pr.state] : void 0, children: toPrText(pr) })
           },
           pr.url
         )),
-        prsFailed && /* @__PURE__ */ jsx2(Key, { children: "PR links unavailable" })
+        prsFailed && /* @__PURE__ */ jsx3(Key, { children: "PR links unavailable" })
       ]
     }
   ),
-  /* @__PURE__ */ jsx2(CardActions, { children: /* @__PURE__ */ jsx2(
-    Button,
+  /* @__PURE__ */ jsx3(CardActions, { children: /* @__PURE__ */ jsx3(
+    Button2,
     {
       size: "small",
       onClick: () => onStart(issue),
@@ -744,9 +798,9 @@ var IssueCard = ({ issue, prs, prsFailed, onStart }) => /* @__PURE__ */ jsxs2(Ca
 ] });
 var SLOW_MS = 1e4;
 var LoadingBoard = ({ onRetry }) => {
-  const [slow, setSlow] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  const [slow, setSlow] = useState2(false);
+  const [attempt, setAttempt] = useState2(0);
+  useEffect2(() => {
     setSlow(false);
     const id = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(id);
@@ -755,23 +809,23 @@ var LoadingBoard = ({ onRetry }) => {
     setAttempt((n) => n + 1);
     onRetry();
   };
-  return /* @__PURE__ */ jsxs2(
+  return /* @__PURE__ */ jsxs3(
     Flex,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsx2(BoardSkeleton, {}),
-        slow && /* @__PURE__ */ jsxs2(
+        /* @__PURE__ */ jsx3(BoardSkeleton, {}),
+        slow && /* @__PURE__ */ jsxs3(
           Flex,
           {
             gap: 10,
             align: "center",
             wrap: true,
             children: [
-              /* @__PURE__ */ jsx2(Prompt, { $warn: true, children: "This is taking longer than 10 s." }),
-              /* @__PURE__ */ jsx2(
-                Button,
+              /* @__PURE__ */ jsx3(Prompt, { $warn: true, children: "This is taking longer than 10 s." }),
+              /* @__PURE__ */ jsx3(
+                Button2,
                 {
                   size: "small",
                   onClick: retry,
@@ -785,32 +839,27 @@ var LoadingBoard = ({ onRetry }) => {
     }
   );
 };
-var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }) => {
-  const [board, setBoard] = useState({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
-  const [notice, setNotice] = useState(null);
-  const [now, setNow] = useState(() => Date.now());
-  const [sort, setSort] = useState(readSort);
+var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount, filterSlot, onStatus }) => {
+  const [board, setBoard] = useState2({ states: [], selected: null, issues: null, prs: {}, prsFailed: false, error: null, refreshing: false });
+  const [notice, setNotice] = useState2(null);
+  const [sort, setSort] = useState2(readSort);
   const loader = useMemo(() => createBoardLoader((path) => ctx.api(path), setBoard, boardCache), [ctx]);
   const firstReload = useRef(reloadKey);
   const opened = useRef(void 0);
-  useEffect(() => () => {
+  useEffect2(() => () => {
     opened.current = void 0;
     loader.dispose();
   }, [loader]);
-  useEffect(() => {
+  useEffect2(() => {
     if (opened.current && teams.some((t) => t.key === opened.current)) return;
     const first = pickTeam(teams, readTeam(), defaultTeam);
     if (!first) return;
     opened.current = first;
     void loader.open(first);
   }, [loader, teams]);
-  useEffect(() => {
+  useEffect2(() => {
     if (reloadKey !== firstReload.current) void loader.refresh();
   }, [loader, reloadKey]);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 3e4);
-    return () => clearInterval(id);
-  }, []);
   const start = (issue) => {
     const draft = toDraftFromInternalIssue(issue);
     const open = ctx.newTask;
@@ -822,14 +871,16 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
     setNotice(`Open New Task and choose linear: ${issue.key} is ready to load.`);
   };
   const { team, states, selected, issues, prs, prsFailed, error, refreshing, syncedAt } = board;
-  const synced = syncedAt === void 0 ? "" : toWaitingText(syncedAt, Math.max(now, syncedAt));
+  useEffect2(() => {
+    onStatus({ team, syncedAt, syncing: refreshing });
+  }, [team, syncedAt, refreshing, onStatus]);
   const retry = () => {
     if (team) void loader.refresh();
     else onRetryTeams();
   };
   const shown = issues ? filterByStates(issues, selected ?? []) : null;
   const count = shown?.length;
-  useEffect(() => {
+  useEffect2(() => {
     onCount?.(count ?? null);
   }, [count, onCount]);
   const columns = shown ? groupIssuesByState(sortIssues(shown, sort), states, selected ?? []) : [];
@@ -843,197 +894,185 @@ var LinearBoard = ({ ctx, defaultTeam, teams, reloadKey, onRetryTeams, onCount }
     saveSort(s);
     setSort(s);
   };
-  return /* @__PURE__ */ jsx2(Board2, { children: /* @__PURE__ */ jsxs2(
-    Flex,
-    {
-      vertical: true,
-      gap: 16,
-      children: [
-        /* @__PURE__ */ jsxs2(Subtitle, { children: [
-          "my issues",
-          count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
-        ] }),
-        /* @__PURE__ */ jsxs2(
-          Flex,
-          {
-            gap: 8,
-            align: "center",
-            wrap: true,
-            justify: "flex-end",
-            children: [
-              /* @__PURE__ */ jsx2(
-                TeamSelect,
+  const filters = /* @__PURE__ */ jsxs3(Fragment2, { children: [
+    /* @__PURE__ */ jsxs3(
+      Flex,
+      {
+        gap: 8,
+        align: "center",
+        wrap: true,
+        justify: "flex-end",
+        role: "group",
+        "aria-label": "Sort cards",
+        children: [
+          sort !== "updated" && !hasSortValues(shown ?? []) && /* @__PURE__ */ jsx3(Prompt, { $warn: true, children: "Linear\u2019s order is unavailable for some cards; try sync" }),
+          /* @__PURE__ */ jsx3(Prompt, { children: "sort" }),
+          /* @__PURE__ */ jsx3(
+            Segmented,
+            {
+              value: sort,
+              onChange: changeSort,
+              options: SORTS.map((s) => ({ value: s, label: s === "updated" ? "last updated" : s }))
+            }
+          )
+        ]
+      }
+    ),
+    /* @__PURE__ */ jsx3(
+      TeamSelect,
+      {
+        value: team,
+        onChange: selectTeam,
+        options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
+        placeholder: "Team",
+        "aria-label": teamName ? `Team ${teamName}` : "Team"
+      }
+    )
+  ] });
+  return /* @__PURE__ */ jsxs3(Board2, { children: [
+    filterSlot && createPortal(filters, filterSlot),
+    /* @__PURE__ */ jsxs3(
+      Flex,
+      {
+        vertical: true,
+        gap: 16,
+        children: [
+          /* @__PURE__ */ jsxs3(Subtitle, { children: [
+            "my issues",
+            count !== void 0 ? ` \xB7 ${count} issues \xB7 ${columns.length} states` : ""
+          ] }),
+          !!states.length && /* @__PURE__ */ jsxs3(
+            StateBar,
+            {
+              gap: 8,
+              wrap: true,
+              align: "center",
+              children: [
+                /* @__PURE__ */ jsx3(Prompt, { children: "state" }),
+                /* @__PURE__ */ jsx3(
+                  TogglePills,
+                  {
+                    label: "Show states",
+                    options: states.map((s) => {
+                      const on = !!selected?.includes(s.id);
+                      return {
+                        key: s.id,
+                        label: /* @__PURE__ */ jsxs3(Fragment2, { children: [
+                          /* @__PURE__ */ jsx3(Dot, { $type: s.type, children: "\u25CF" }),
+                          s.name
+                        ] }),
+                        count: on ? columns.find((c) => c.id === s.id)?.issues.length : void 0,
+                        on,
+                        onSelect: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id]))
+                      };
+                    })
+                  }
+                )
+              ]
+            }
+          ),
+          notice && /* @__PURE__ */ jsx3(
+            Alert,
+            {
+              type: "info",
+              showIcon: true,
+              closable: true,
+              message: notice,
+              onClose: () => setNotice(null)
+            }
+          ),
+          error && /* @__PURE__ */ jsx3(
+            Alert,
+            {
+              type: "error",
+              showIcon: true,
+              message: error,
+              action: /* @__PURE__ */ jsx3(
+                Button2,
                 {
-                  value: team,
-                  onChange: selectTeam,
-                  options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
-                  placeholder: "Team",
-                  "aria-label": teamName ? `Team ${teamName}` : "Team"
-                }
-              ),
-              synced && /* @__PURE__ */ jsxs2(Prompt, { "aria-live": "polite", children: [
-                "synced ",
-                synced === "just now" ? synced : `${synced} ago`,
-                refreshing ? " \xB7 refreshing\u2026" : ""
-              ] }),
-              /* @__PURE__ */ jsx2(Button, { onClick: retry, children: "\u21BB refresh" })
-            ]
-          }
-        ),
-        /* @__PURE__ */ jsxs2(
-          Flex,
-          {
-            gap: 8,
-            align: "center",
-            wrap: true,
-            justify: "flex-end",
-            role: "group",
-            "aria-label": "Sort cards",
-            children: [
-              sort !== "updated" && !hasSortValues(shown ?? []) && /* @__PURE__ */ jsx2(Prompt, { $warn: true, children: "Linear\u2019s order is unavailable for some cards; try refresh" }),
-              /* @__PURE__ */ jsx2(Prompt, { children: "sort" }),
-              /* @__PURE__ */ jsx2(
-                Segmented,
-                {
-                  value: sort,
-                  onChange: changeSort,
-                  options: SORTS.map((s) => ({ value: s, label: s === "updated" ? "last updated" : s }))
+                  size: "small",
+                  onClick: retry,
+                  children: "Retry"
                 }
               )
-            ]
-          }
-        ),
-        !!states.length && /* @__PURE__ */ jsxs2(
-          StateBar,
-          {
-            gap: 8,
-            wrap: true,
-            align: "center",
-            children: [
-              /* @__PURE__ */ jsx2(Prompt, { children: "state" }),
-              /* @__PURE__ */ jsx2(
-                TogglePills,
+            }
+          ),
+          !error && issues === null && /* @__PURE__ */ jsx3(
+            LoadingBoard,
+            {
+              onRetry: retry
+            }
+          ),
+          !error && count === 0 && !columns.length && /* @__PURE__ */ jsx3(InlineEmpty, { children: "No issues assigned to you in these states" }),
+          !!columns.length && /* @__PURE__ */ jsx3(
+            Columns,
+            {
+              gap: 14,
+              align: "flex-start",
+              children: columns.map((c) => /* @__PURE__ */ jsx3(Column, { children: /* @__PURE__ */ jsxs3(
+                Flex,
                 {
-                  label: "Show states",
-                  options: states.map((s) => {
-                    const on = !!selected?.includes(s.id);
-                    return {
-                      key: s.id,
-                      label: /* @__PURE__ */ jsxs2(Fragment, { children: [
-                        /* @__PURE__ */ jsx2(Dot, { $type: s.type, children: "\u25CF" }),
-                        s.name
+                  vertical: true,
+                  gap: 10,
+                  children: [
+                    /* @__PURE__ */ jsxs3(ColumnHeader, { children: [
+                      /* @__PURE__ */ jsxs3("span", { children: [
+                        /* @__PURE__ */ jsx3(Dot, { $type: c.type, children: "\u25CF" }),
+                        " ",
+                        c.title,
+                        " ",
+                        /* @__PURE__ */ jsx3(Key, { children: c.issues.length })
                       ] }),
-                      count: on ? columns.find((c) => c.id === s.id)?.issues.length : void 0,
-                      on,
-                      onSelect: () => void loader.setSelected((selected ?? []).filter((id) => id !== s.id).concat(on ? [] : [s.id]))
-                    };
-                  })
-                }
-              )
-            ]
-          }
-        ),
-        notice && /* @__PURE__ */ jsx2(
-          Alert,
-          {
-            type: "info",
-            showIcon: true,
-            closable: true,
-            message: notice,
-            onClose: () => setNotice(null)
-          }
-        ),
-        error && /* @__PURE__ */ jsx2(
-          Alert,
-          {
-            type: "error",
-            showIcon: true,
-            message: error,
-            action: /* @__PURE__ */ jsx2(
-              Button,
-              {
-                size: "small",
-                onClick: retry,
-                children: "Retry"
-              }
-            )
-          }
-        ),
-        !error && issues === null && /* @__PURE__ */ jsx2(
-          LoadingBoard,
-          {
-            onRetry: retry
-          }
-        ),
-        !error && count === 0 && !columns.length && /* @__PURE__ */ jsx2(InlineEmpty, { children: "No issues assigned to you in these states" }),
-        !!columns.length && /* @__PURE__ */ jsx2(
-          Columns,
-          {
-            gap: 14,
-            align: "flex-start",
-            children: columns.map((c) => /* @__PURE__ */ jsx2(Column, { children: /* @__PURE__ */ jsxs2(
-              Flex,
-              {
-                vertical: true,
-                gap: 10,
-                children: [
-                  /* @__PURE__ */ jsxs2(ColumnHeader, { children: [
-                    /* @__PURE__ */ jsxs2("span", { children: [
-                      /* @__PURE__ */ jsx2(Dot, { $type: c.type, children: "\u25CF" }),
-                      " ",
-                      c.title,
-                      " ",
-                      /* @__PURE__ */ jsx2(Key, { children: c.issues.length })
+                      /* @__PURE__ */ jsx3("small", { children: COLUMN_TAG[c.type] ?? "" })
                     ] }),
-                    /* @__PURE__ */ jsx2("small", { children: COLUMN_TAG[c.type] ?? "" })
-                  ] }),
-                  c.issues.map((i) => /* @__PURE__ */ jsx2(
-                    IssueCard,
-                    {
-                      issue: i,
-                      prs: prs[i.key] ?? [],
-                      prsFailed,
-                      onStart: start
-                    },
-                    i.key
-                  ))
-                ]
-              }
-            ) }, c.id))
-          }
-        )
-      ]
-    }
-  ) });
+                    c.issues.map((i) => /* @__PURE__ */ jsx3(
+                      IssueCard,
+                      {
+                        issue: i,
+                        prs: prs[i.key] ?? [],
+                        prsFailed,
+                        onStart: start
+                      },
+                      i.key
+                    ))
+                  ]
+                }
+              ) }, c.id))
+            }
+          )
+        ]
+      }
+    )
+  ] });
 };
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/PageHeader.js
-const __shared_react_jsx_runtime_18 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx5, jsxs: _jsxs2 } = __shared_react_jsx_runtime_18;
-const __shared_styled_components_19 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled7 } = __shared_styled_components_19;
-var Bar = styled7.header`
+const __shared_react_jsx_runtime_23 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx5, jsxs: _jsxs2 } = __shared_react_jsx_runtime_23;
+const __shared_styled_components_24 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled8 } = __shared_styled_components_24;
+var Bar = styled8.header`
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   font-family: ${MONO};
 `;
-var Titles = styled7.div`
+var Titles = styled8.div`
   flex: 1;
   min-width: 240px;
 `;
-var Actions = styled7.div`
+var Actions = styled8.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 `;
-var Prompt2 = styled7.div`
+var Prompt2 = styled8.div`
   font-size: 12px;
   color: ${COLOR.muted};
 `;
-var H1 = styled7.h1`
+var H1 = styled8.h1`
   margin: 4px 0 0;
   font-size: 28px;
   font-weight: 800;
@@ -1042,33 +1081,35 @@ var H1 = styled7.h1`
   color: ${COLOR.text};
   & > span { color: ${COLOR.primary}; }
 `;
-var Description = styled7.p`
+var Description = styled8.p`
   margin: 4px 0 0;
   color: ${COLOR.text2};
 `;
 var PageHeader = ({ command, title, description, children }) => _jsxs2(Bar, { children: [_jsxs2(Titles, { children: [_jsxs2(Prompt2, { children: ["$ ", command] }), _jsxs2(H1, { children: [title, _jsx5("span", { "aria-hidden": "true", children: "." })] }), description && _jsx5(Description, { children: description })] }), children && _jsx5(Actions, { children })] });
 
 // src/TriageView.tsx
-const __shared_react_20 = globalThis.__AGENT_CREW__.shared["react"];
-const { useCallback, useEffect: useEffect2, useMemo: useMemo2, useState: useState3 } = __shared_react_20;
-const __shared_antd_21 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, Button: Button4, Dropdown, Empty, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography } = __shared_antd_21;
-const __shared_styled_components_22 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled14 = __shared_styled_components_22.default ?? __shared_styled_components_22;
+const __shared_react_25 = globalThis.__AGENT_CREW__.shared["react"];
+const { useCallback, useEffect: useEffect3, useMemo: useMemo2, useRef: useRef2, useState: useState4 } = __shared_react_25;
+const __shared_react_dom_26 = globalThis.__AGENT_CREW__.shared["react-dom"];
+const { createPortal: createPortal2 } = __shared_react_dom_26;
+const __shared_antd_27 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert3, Button: Button5, Dropdown, Empty, Flex: Flex3, Select: Select2, Skeleton: Skeleton2, Space, Typography } = __shared_antd_27;
+const __shared_styled_components_28 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled15 = __shared_styled_components_28.default ?? __shared_styled_components_28;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/FilterPills.js
-const __shared_react_jsx_runtime_23 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx6, jsxs: _jsxs3 } = __shared_react_jsx_runtime_23;
-const __shared_react_24 = globalThis.__AGENT_CREW__.shared["react"];
-const { useId } = __shared_react_24;
-const __shared_styled_components_25 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled8 } = __shared_styled_components_25;
-var Row2 = styled8.div`
+const __shared_react_jsx_runtime_29 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx6, jsxs: _jsxs3 } = __shared_react_jsx_runtime_29;
+const __shared_react_30 = globalThis.__AGENT_CREW__.shared["react"];
+const { useId } = __shared_react_30;
+const __shared_styled_components_31 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled9 } = __shared_styled_components_31;
+var Row2 = styled9.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 `;
-var Option = styled8.label`
+var Option = styled9.label`
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1087,7 +1128,7 @@ var Option = styled8.label`
   /* The native radio stays for keyboard and screen readers, under the pill's own look. */
   & > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 `;
-var Count = styled8.span`
+var Count = styled9.span`
   color: ${({ $on }) => $on ? COLOR.primary : COLOR.muted};
 `;
 var FilterPills = ({ label, options, value, onChange, clearTo }) => {
@@ -1100,29 +1141,29 @@ var FilterPills = ({ label, options, value, onChange, clearTo }) => {
 };
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
-const __shared_react_jsx_runtime_26 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx9 } = __shared_react_jsx_runtime_26;
-const __shared_react_27 = globalThis.__AGENT_CREW__.shared["react"];
-const { forwardRef: forwardRef2 } = __shared_react_27;
-const __shared_styled_components_28 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled11 } = __shared_styled_components_28;
+const __shared_react_jsx_runtime_32 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx9 } = __shared_react_jsx_runtime_32;
+const __shared_react_33 = globalThis.__AGENT_CREW__.shared["react"];
+const { forwardRef: forwardRef2 } = __shared_react_33;
+const __shared_styled_components_34 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled12 } = __shared_styled_components_34;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Button.js
-const __shared_react_jsx_runtime_29 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: _Fragment, jsx: _jsx8, jsxs: _jsxs4 } = __shared_react_jsx_runtime_29;
-const __shared_react_30 = globalThis.__AGENT_CREW__.shared["react"];
-const { forwardRef } = __shared_react_30;
-const __shared_antd_31 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Button: AntButton } = __shared_antd_31;
-const __shared_styled_components_32 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { css: css2, styled: styled10 } = __shared_styled_components_32;
+const __shared_react_jsx_runtime_35 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: _Fragment, jsx: _jsx8, jsxs: _jsxs4 } = __shared_react_jsx_runtime_35;
+const __shared_react_36 = globalThis.__AGENT_CREW__.shared["react"];
+const { forwardRef } = __shared_react_36;
+const __shared_antd_37 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button: AntButton } = __shared_antd_37;
+const __shared_styled_components_38 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { css: css2, styled: styled11 } = __shared_styled_components_38;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/Kbd.js
-const __shared_react_jsx_runtime_33 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx7 } = __shared_react_jsx_runtime_33;
-const __shared_styled_components_34 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled9 } = __shared_styled_components_34;
-var Key2 = styled9.kbd`
+const __shared_react_jsx_runtime_39 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx7 } = __shared_react_jsx_runtime_39;
+const __shared_styled_components_40 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled10 } = __shared_styled_components_40;
+var Key2 = styled10.kbd`
   display: inline-block;
   padding: 0 4px;
   border: 1px solid currentColor;
@@ -1144,13 +1185,13 @@ var KINDS = {
   amber: tinted(COLOR.warn, COLOR.tintAmberBg, COLOR.tintAmberLine),
   link: css2`&.ant-btn.ant-btn:not(:disabled) { color: ${COLOR.link}; }`
 };
-var Styled = styled10(AntButton)`
+var Styled = styled11(AntButton)`
   ${({ $kind }) => KINDS[$kind]}
   &.ant-btn.ant-btn:focus-visible { outline: 2px solid ${COLOR.primary}; outline-offset: 2px; }
   ${({ $busy }) => $busy && css2`&.ant-btn.ant-btn { opacity: 0.6; cursor: progress; }`}
 `;
 var TYPE = { primary: "primary", link: "link", text: "text" };
-var Button2 = forwardRef(({ kind = "default", shortcut, busy = false, onClick, children, ...rest }, ref) => {
+var Button3 = forwardRef(({ kind = "default", shortcut, busy = false, onClick, children, ...rest }, ref) => {
   const handleClick = (e) => {
     if (busy) {
       e.preventDefault();
@@ -1160,25 +1201,25 @@ var Button2 = forwardRef(({ kind = "default", shortcut, busy = false, onClick, c
   };
   return _jsxs4(Styled, { ...rest, ref, type: TYPE[kind], autoInsertSpace: false, $kind: kind, $busy: busy, "aria-busy": busy || void 0, "aria-disabled": busy || void 0, onClick: handleClick, children: [children, shortcut && _jsxs4(_Fragment, { children: [" ", _jsx8(Kbd, { children: shortcut })] })] });
 });
-Button2.displayName = "Button";
+Button3.displayName = "Button";
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/IconButton.js
-var Square = styled11(Button2)`
+var Square = styled12(Button3)`
   &.ant-btn.ant-btn:not(:disabled) { ${({ $tone }) => $tone && `color: ${$tone === "accent" ? COLOR.primary : COLOR.bad};`} }
 `;
 var IconButton = forwardRef2(({ label, icon, size = 32, tone, ...rest }, ref) => _jsx9(Square, { ...rest, ref, size: size === 24 ? "small" : "middle", $tone: tone, icon, "aria-label": label }));
 IconButton.displayName = "IconButton";
 
 // src/TriageOff.tsx
-const __shared_react_35 = globalThis.__AGENT_CREW__.shared["react"];
-const { useState: useState2 } = __shared_react_35;
-const __shared_antd_36 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button3, Flex: Flex2 } = __shared_antd_36;
+const __shared_react_41 = globalThis.__AGENT_CREW__.shared["react"];
+const { useState: useState3 } = __shared_react_41;
+const __shared_antd_42 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert2, Button: Button4, Flex: Flex2 } = __shared_antd_42;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/ButtonGroup.js
-const __shared_styled_components_37 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled12 } = __shared_styled_components_37;
-var ButtonGroup = styled12.div`
+const __shared_styled_components_43 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled13 } = __shared_styled_components_43;
+var ButtonGroup = styled13.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1186,11 +1227,11 @@ var ButtonGroup = styled12.div`
 `;
 
 // node_modules/@comobytes/agent-crew-ui/dist/components/EmptyState.js
-const __shared_react_jsx_runtime_38 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: _jsx10, jsxs: _jsxs5 } = __shared_react_jsx_runtime_38;
-const __shared_styled_components_39 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const { styled: styled13 } = __shared_styled_components_39;
-var Box3 = styled13.div`
+const __shared_react_jsx_runtime_44 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: _jsx10, jsxs: _jsxs5 } = __shared_react_jsx_runtime_44;
+const __shared_styled_components_45 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const { styled: styled14 } = __shared_styled_components_45;
+var Box3 = styled14.div`
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1200,7 +1241,7 @@ var Box3 = styled13.div`
   border-radius: ${RADIUS.modal};
   text-align: center;
 `;
-var Icon = styled13.div`
+var Icon = styled14.div`
   display: grid;
   place-items: center;
   width: 48px;
@@ -1210,17 +1251,17 @@ var Icon = styled13.div`
   color: ${COLOR.primary};
   font-size: 18px;
 `;
-var Command = styled13.div`
+var Command = styled14.div`
   font: 12px ${MONO};
   color: ${COLOR.muted};
   overflow-wrap: anywhere;
 `;
-var Title2 = styled13.h2`
+var Title2 = styled14.h2`
   margin: 0;
   color: ${COLOR.text};
   font: 700 15px ${MONO};
 `;
-var Help = styled13.p`
+var Help = styled14.p`
   max-width: 46ch;
   margin: 0;
   font-size: 12px;
@@ -1229,9 +1270,9 @@ var Help = styled13.p`
 var EmptyState = ({ title, help, action, icon, command }) => _jsxs5(Box3, { children: [icon && _jsx10(Icon, { "aria-hidden": "true", children: icon }), command && _jsxs5(Command, { children: ["$ ", command] }), _jsx10(Title2, { children: title }), _jsx10(Help, { children: help }), action] });
 
 // src/TriageOff.tsx
-const __shared_react_jsx_runtime_40 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_40;
-var Icon2 = () => /* @__PURE__ */ jsxs3(
+const __shared_react_jsx_runtime_46 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_46;
+var Icon2 = () => /* @__PURE__ */ jsxs4(
   "svg",
   {
     width: "24",
@@ -1244,7 +1285,7 @@ var Icon2 = () => /* @__PURE__ */ jsxs3(
     strokeLinejoin: "round",
     "aria-hidden": "true",
     children: [
-      /* @__PURE__ */ jsx3(
+      /* @__PURE__ */ jsx4(
         "circle",
         {
           cx: "12",
@@ -1252,13 +1293,13 @@ var Icon2 = () => /* @__PURE__ */ jsxs3(
           r: "10"
         }
       ),
-      /* @__PURE__ */ jsx3("path", { d: "M6 12h3l2-4 2 8 2-4h3" })
+      /* @__PURE__ */ jsx4("path", { d: "M6 12h3l2-4 2 8 2-4h3" })
     ]
   }
 );
 var TriageOff = ({ teamName, settingsUrl, onHide }) => {
-  const [saving, setSaving] = useState2(false);
-  const [error, setError] = useState2(null);
+  const [saving, setSaving] = useState3(false);
+  const [error, setError] = useState3(null);
   const hide = async () => {
     setSaving(true);
     setError(null);
@@ -1269,21 +1310,21 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
       setSaving(false);
     }
   };
-  return /* @__PURE__ */ jsxs3(
+  return /* @__PURE__ */ jsxs4(
     Flex2,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsx3(
+        /* @__PURE__ */ jsx4(
           EmptyState,
           {
-            icon: /* @__PURE__ */ jsx3(Icon2, {}),
+            icon: /* @__PURE__ */ jsx4(Icon2, {}),
             title: `Triage is off for ${teamName}`,
             help: "Turn it on in Linear (team settings \u2192 Triage) and new issues from Slack, Sentry or email will wait here for someone to look at them.",
-            action: /* @__PURE__ */ jsxs3(ButtonGroup, { children: [
-              settingsUrl && /* @__PURE__ */ jsx3(
-                Button3,
+            action: /* @__PURE__ */ jsxs4(ButtonGroup, { children: [
+              settingsUrl && /* @__PURE__ */ jsx4(
+                Button4,
                 {
                   href: settingsUrl,
                   target: "_blank",
@@ -1291,8 +1332,8 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
                   children: "open team settings \u2197"
                 }
               ),
-              /* @__PURE__ */ jsx3(
-                Button3,
+              /* @__PURE__ */ jsx4(
+                Button4,
                 {
                   loading: saving,
                   onClick: () => void hide(),
@@ -1302,7 +1343,7 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
             ] })
           }
         ),
-        error && /* @__PURE__ */ jsx3(
+        error && /* @__PURE__ */ jsx4(
           Alert2,
           {
             type: "error",
@@ -1316,51 +1357,51 @@ var TriageOff = ({ teamName, settingsUrl, onHide }) => {
 };
 
 // src/TriageView.tsx
-const __shared_react_jsx_runtime_41 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { Fragment: Fragment2, jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_41;
+const __shared_react_jsx_runtime_47 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { Fragment: Fragment3, jsx: jsx5, jsxs: jsxs5 } = __shared_react_jsx_runtime_47;
 var SLA_COLOR = { none: void 0, ok: void 0, near: "var(--ac-warn)", breached: "var(--ac-bad)" };
-var RowBox = styled14(Flex3)`
+var RowBox = styled15(Flex3)`
   padding: 8px;
   cursor: pointer;
   border: 1px solid var(--ac-line);
   border-radius: var(--ac-radius-card, 8px);
   background: ${({ $selected }) => $selected ? "rgba(128,128,128,.12)" : "transparent"};
 `;
-var RowText = styled14(Flex3)`
+var RowText = styled15(Flex3)`
   flex: 1;
   min-width: 0;
 `;
-var SmallText = styled14(Typography.Text)`
+var SmallText = styled15(Typography.Text)`
   && { font-size: 12px; }
 `;
-var Waiting = styled14.span`
+var Waiting = styled15.span`
   color: ${({ $level }) => SLA_COLOR[$level] ?? "inherit"};
   font-size: 12px;
 `;
-var SmallLink = styled14.a`
+var SmallLink = styled15.a`
   font-size: 12px;
 `;
-var DetailBox = styled14(Flex3)`
+var DetailBox = styled15(Flex3)`
   flex: 0 0 340px;
   min-width: 0;
 `;
-var DetailTitle = styled14(Typography.Title)`
+var DetailTitle = styled15(Typography.Title)`
   && { margin: 0; }
 `;
-var Description2 = styled14(Typography.Paragraph)`
+var Description2 = styled15(Typography.Paragraph)`
   && { white-space: pre-wrap; margin: 0; }
 `;
-var TeamSelect2 = styled14(Select2)`
+var TeamSelect2 = styled15(Select2)`
   && { width: 220px; }
 `;
-var List = styled14(Flex3)`
+var List = styled15(Flex3)`
   flex: 1;
   min-width: 280px;
 `;
 var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
   const level = toSlaLevel(issue, now);
   const waiting = toWaitingText(toWaitingSince(issue), now);
-  return /* @__PURE__ */ jsxs4(
+  return /* @__PURE__ */ jsxs5(
     RowBox,
     {
       gap: 12,
@@ -1368,26 +1409,26 @@ var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
       onClick: onSelect,
       $selected: selected,
       children: [
-        /* @__PURE__ */ jsxs4(
+        /* @__PURE__ */ jsxs5(
           RowText,
           {
             vertical: true,
             gap: 2,
             children: [
-              /* @__PURE__ */ jsxs4(
+              /* @__PURE__ */ jsxs5(
                 Flex3,
                 {
                   gap: 8,
                   wrap: true,
                   align: "center",
                   children: [
-                    /* @__PURE__ */ jsx4(Typography.Text, { type: "secondary", children: issue.priority }),
-                    /* @__PURE__ */ jsx4("b", { children: issue.key }),
-                    /* @__PURE__ */ jsx4("span", { children: issue.title })
+                    /* @__PURE__ */ jsx5(Typography.Text, { type: "secondary", children: issue.priority }),
+                    /* @__PURE__ */ jsx5("b", { children: issue.key }),
+                    /* @__PURE__ */ jsx5("span", { children: issue.title })
                   ]
                 }
               ),
-              /* @__PURE__ */ jsxs4(SmallText, { type: "secondary", children: [
+              /* @__PURE__ */ jsxs5(SmallText, { type: "secondary", children: [
                 "via ",
                 SOURCE_LABELS[issue.source],
                 issue.sourceDetail ? ` \xB7 ${issue.sourceDetail}` : "",
@@ -1396,7 +1437,7 @@ var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
             ]
           }
         ),
-        /* @__PURE__ */ jsxs4(
+        /* @__PURE__ */ jsxs5(
           Flex3,
           {
             vertical: true,
@@ -1404,36 +1445,36 @@ var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
             align: "flex-end",
             onClick: (e) => e.stopPropagation(),
             children: [
-              /* @__PURE__ */ jsxs4(Waiting, { $level: level, children: [
+              /* @__PURE__ */ jsxs5(Waiting, { $level: level, children: [
                 level === "breached" ? "\u2691 " : "",
                 waiting
               ] }),
-              /* @__PURE__ */ jsxs4(Space.Compact, { children: [
-                /* @__PURE__ */ jsx4(
-                  Button4,
+              /* @__PURE__ */ jsxs5(Space.Compact, { children: [
+                /* @__PURE__ */ jsx5(
+                  Button5,
                   {
                     size: "small",
                     onClick: onRun,
                     children: "\u26A1 triage"
                   }
                 ),
-                /* @__PURE__ */ jsx4(
+                /* @__PURE__ */ jsx5(
                   Dropdown,
                   {
                     trigger: ["click"],
                     menu: { items: [{ key: "task", label: "start a task instead" }], onClick: () => ctx.newTask?.(toDraftFromInternalIssue(issue)) },
-                    children: /* @__PURE__ */ jsx4(
+                    children: /* @__PURE__ */ jsx5(
                       IconButton,
                       {
                         size: 24,
                         label: `More actions for ${issue.key}`,
-                        icon: /* @__PURE__ */ jsx4("span", { "aria-hidden": "true", children: "\u25BE" })
+                        icon: /* @__PURE__ */ jsx5("span", { "aria-hidden": "true", children: "\u25BE" })
                       }
                     )
                   }
                 )
               ] }),
-              issue.url && /* @__PURE__ */ jsx4(
+              issue.url && /* @__PURE__ */ jsx5(
                 SmallLink,
                 {
                   href: issue.url,
@@ -1449,33 +1490,33 @@ var Row3 = ({ issue, now, selected, ctx, onSelect, onRun }) => {
     }
   );
 };
-var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
+var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs5(
   DetailBox,
   {
     vertical: true,
     gap: 8,
     children: [
-      /* @__PURE__ */ jsxs4(DetailTitle, { level: 5, children: [
+      /* @__PURE__ */ jsxs5(DetailTitle, { level: 5, children: [
         issue.key,
         " \xB7 ",
         issue.title
       ] }),
-      /* @__PURE__ */ jsxs4(Typography.Text, { type: "secondary", children: [
+      /* @__PURE__ */ jsxs5(Typography.Text, { type: "secondary", children: [
         "via ",
         SOURCE_LABELS[issue.source],
         issue.reporter ? ` \xB7 ${issue.reporter}` : "",
         " \xB7 waiting ",
         toWaitingText(toWaitingSince(issue), Date.now())
       ] }),
-      issue.description && /* @__PURE__ */ jsx4(Description2, { children: issue.description }),
-      /* @__PURE__ */ jsxs4(
+      issue.description && /* @__PURE__ */ jsx5(Description2, { children: issue.description }),
+      /* @__PURE__ */ jsxs5(
         Flex3,
         {
           gap: 8,
           wrap: true,
           children: [
-            /* @__PURE__ */ jsx4(
-              Button4,
+            /* @__PURE__ */ jsx5(
+              Button5,
               {
                 size: "small",
                 type: "primary",
@@ -1484,8 +1525,8 @@ var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
                 children: "Start task"
               }
             ),
-            issue.url && /* @__PURE__ */ jsx4(
-              Button4,
+            issue.url && /* @__PURE__ */ jsx5(
+              Button5,
               {
                 size: "small",
                 href: issue.url,
@@ -1496,38 +1537,48 @@ var Detail = ({ issue, ctx }) => /* @__PURE__ */ jsxs4(
           ]
         }
       ),
-      /* @__PURE__ */ jsx4(SmallText, { type: "secondary", children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
+      /* @__PURE__ */ jsx5(SmallText, { type: "secondary", children: "The plugin is read-only: accept, decline, assign and merge happen in Linear." })
     ]
   }
 );
-var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }) => {
-  const [team, setTeam] = useState3(() => pickTeam(teams, readTeam(), defaultTeam));
-  const [data, setData] = useState3(null);
-  const [error, setError] = useState3(null);
-  const [source, setSource] = useState3(null);
-  const [sort, setSort] = useState3("oldest");
-  const [selected, setSelected] = useState3(null);
-  const [notice, setNotice] = useState3(null);
-  const [now, setNow] = useState3(() => Date.now());
+var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide, filterSlot, onStatus }) => {
+  const [team, setTeam] = useState4(() => pickTeam(teams, readTeam(), defaultTeam));
+  const [data, setData] = useState4(null);
+  const [error, setError] = useState4(null);
+  const [source, setSource] = useState4(null);
+  const [sort, setSort] = useState4("oldest");
+  const [selected, setSelected] = useState4(null);
+  const [notice, setNotice] = useState4(null);
+  const [now, setNow] = useState4(() => Date.now());
+  const [syncedAt, setSyncedAt] = useState4();
+  const latest = useRef2(0);
   const load = useCallback(async () => {
     if (!team) return;
+    const mine = ++latest.current;
     setData(null);
+    setSyncedAt(void 0);
     setError(null);
     try {
       const out = await ctx.api(`/triage?team=${encodeURIComponent(team)}`);
+      if (mine !== latest.current) return;
       setData(out);
+      setSyncedAt(Date.now());
       onCount(out.triageEnabled ? out.issues.length : null);
     } catch (e) {
-      setError(e.message);
+      if (mine === latest.current) setError(e.message);
     }
   }, [ctx, team, onCount]);
-  useEffect2(() => {
+  useEffect3(() => {
     void load();
   }, [load, reloadKey]);
-  useEffect2(() => {
+  useEffect3(() => {
     const id = setInterval(() => setNow(Date.now()), 15e3);
     return () => clearInterval(id);
   }, []);
+  const syncing = !!team && !data && !error;
+  useEffect3(() => {
+    onStatus({ team, syncedAt, syncing });
+  }, [team, syncedAt, syncing, onStatus]);
   const run = (issue) => {
     if (ctx.newTask) ctx.newTask(toSkillDraft(issue, skill));
     else setNotice("This version of Agent Crew cannot open New Task from a plugin tab. Update the app.");
@@ -1535,58 +1586,31 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
   const issues = data?.issues ?? [];
   const visible = useMemo2(() => toVisibleTriage([...issues], source, sort), [issues, source, sort]);
   const current = issues.find((i) => i.key === selected);
-  const past = countPastSla(issues, now);
   const selectTeam = (k) => {
     saveTeam(k);
     setTeam(k);
     setSource(null);
     setSelected(null);
   };
-  return /* @__PURE__ */ jsxs4(
+  return /* @__PURE__ */ jsxs5(
     Flex3,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsxs4(
-          Flex3,
-          {
-            gap: 8,
-            align: "center",
-            wrap: true,
-            children: [
-              /* @__PURE__ */ jsxs4(
-                Typography.Text,
-                {
-                  type: "secondary",
-                  code: true,
-                  children: [
-                    "$ linear issues --team ",
-                    team ?? "",
-                    " --state triage"
-                  ]
-                }
-              ),
-              /* @__PURE__ */ jsx4(
-                TeamSelect2,
-                {
-                  value: team,
-                  onChange: selectTeam,
-                  options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` }))
-                }
-              ),
-              /* @__PURE__ */ jsx4(
-                Button4,
-                {
-                  size: "small",
-                  onClick: () => void load(),
-                  children: "Refresh"
-                }
-              )
-            ]
-          }
+        filterSlot && createPortal2(
+          /* @__PURE__ */ jsx5(
+            TeamSelect2,
+            {
+              value: team,
+              onChange: selectTeam,
+              options: teams.map((t) => ({ value: t.key, label: `${t.key} \xB7 ${t.name}` })),
+              "aria-label": "Team"
+            }
+          ),
+          filterSlot
         ),
-        notice && /* @__PURE__ */ jsx4(
+        notice && /* @__PURE__ */ jsx5(
           Alert3,
           {
             type: "info",
@@ -1596,14 +1620,14 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             onClose: () => setNotice(null)
           }
         ),
-        error && /* @__PURE__ */ jsx4(
+        error && /* @__PURE__ */ jsx5(
           Alert3,
           {
             type: "error",
             showIcon: true,
             message: error,
-            action: /* @__PURE__ */ jsx4(
-              Button4,
+            action: /* @__PURE__ */ jsx5(
+              Button5,
               {
                 size: "small",
                 onClick: () => void load(),
@@ -1612,8 +1636,8 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             )
           }
         ),
-        !error && !data && /* @__PURE__ */ jsx4(Skeleton2, { active: true }),
-        data && !data.triageEnabled && /* @__PURE__ */ jsx4(
+        !error && !data && /* @__PURE__ */ jsx5(Skeleton2, { active: true }),
+        data && !data.triageEnabled && /* @__PURE__ */ jsx5(
           TriageOff,
           {
             teamName: teams.find((t) => t.key === team)?.name ?? team ?? "",
@@ -1621,24 +1645,15 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
             onHide
           }
         ),
-        data?.triageEnabled && (issues.length === 0 ? /* @__PURE__ */ jsx4(Empty, { description: "Nothing waiting in triage" }) : /* @__PURE__ */ jsxs4(Fragment2, { children: [
-          /* @__PURE__ */ jsx4(
-            Alert3,
-            {
-              type: "warning",
-              showIcon: true,
-              message: `${issues.length} issue${issues.length === 1 ? "" : "s"} waiting in ${team}'s triage${past ? ` \xB7 ${past} past its SLA` : ""}`,
-              description: "Triage holds new issues from Slack, Sentry, GitHub and email until someone accepts or declines them in Linear."
-            }
-          ),
-          /* @__PURE__ */ jsxs4(
+        data?.triageEnabled && (issues.length === 0 ? /* @__PURE__ */ jsx5(Empty, { description: "Nothing waiting in triage" }) : /* @__PURE__ */ jsxs5(Fragment3, { children: [
+          /* @__PURE__ */ jsxs5(
             Flex3,
             {
               gap: 6,
               wrap: true,
               align: "center",
               children: [
-                /* @__PURE__ */ jsx4(
+                /* @__PURE__ */ jsx5(
                   FilterPills,
                   {
                     label: "Show sources",
@@ -1650,7 +1665,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsx4(
+                /* @__PURE__ */ jsx5(
                   Select2,
                   {
                     size: "small",
@@ -1659,23 +1674,23 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     options: [{ value: "oldest", label: "oldest first" }, { value: "newest", label: "newest first" }, { value: "priority", label: "priority" }]
                   }
                 ),
-                /* @__PURE__ */ jsx4(SmallText, { type: "secondary", children: "\u{1F512} everyone's \xB7 not only mine" })
+                /* @__PURE__ */ jsx5(SmallText, { type: "secondary", children: "\u{1F512} everyone's \xB7 not only mine" })
               ]
             }
           ),
-          /* @__PURE__ */ jsxs4(
+          /* @__PURE__ */ jsxs5(
             Flex3,
             {
               gap: 12,
               align: "flex-start",
               wrap: true,
               children: [
-                /* @__PURE__ */ jsx4(
+                /* @__PURE__ */ jsx5(
                   List,
                   {
                     vertical: true,
                     gap: 8,
-                    children: visible.map((i) => /* @__PURE__ */ jsx4(
+                    children: visible.map((i) => /* @__PURE__ */ jsx5(
                       Row3,
                       {
                         issue: i,
@@ -1689,7 +1704,7 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
                     ))
                   }
                 ),
-                current && /* @__PURE__ */ jsx4(
+                current && /* @__PURE__ */ jsx5(
                   Detail,
                   {
                     issue: current,
@@ -1706,30 +1721,35 @@ var TriageView = ({ ctx, teams, defaultTeam, skill, reloadKey, onCount, onHide }
 };
 
 // src/web.tsx
-const __shared_react_jsx_runtime_42 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx5, jsxs: jsxs5 } = __shared_react_jsx_runtime_42;
-var LinkedRow = styled15(Flex4)`
+const __shared_react_jsx_runtime_48 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx6, jsxs: jsxs6 } = __shared_react_jsx_runtime_48;
+var LinkedRow = styled16(Flex4)`
   margin-bottom: 12px;
 `;
-var Picker = styled15.div`
+var Picker = styled16.div`
   margin-bottom: 12px;
 `;
-var TicketInput = styled15(AutoComplete)`
+var TicketInput = styled16(AutoComplete)`
   && { flex: 1; }
 `;
-var ViewSwitch = styled15(Segmented2)`
-  && { align-self: flex-start; }
+var FilterSlot = styled16.div`
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
 `;
-var TriageCount = styled15.span`
+var TriageCount = styled16.span`
   color: ${({ $waiting }) => $waiting ? "var(--ac-warn)" : "inherit"};
 `;
 var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
-  const [status, setStatus] = useState4(null);
-  const [issues, setIssues] = useState4([]);
-  const [text, setText] = useState4("");
-  const [busy, setBusy] = useState4(false);
-  const [error, setError] = useState4(null);
-  useEffect3(() => {
+  const [status, setStatus] = useState5(null);
+  const [issues, setIssues] = useState5([]);
+  const [text, setText] = useState5("");
+  const [busy, setBusy] = useState5(false);
+  const [error, setError] = useState5(null);
+  useEffect4(() => {
     if (!open) return;
     const waiting = takePendingDraft();
     if (waiting) onPick(waiting);
@@ -1756,18 +1776,18 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
     }
   };
   if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsxs5(Typography2.Paragraph, { type: "secondary", children: [
+  if (!status.configured) return /* @__PURE__ */ jsxs6(Typography2.Paragraph, { type: "secondary", children: [
     "Linear: ",
     status.error ?? "not set up"
   ] });
-  if (linked) return /* @__PURE__ */ jsxs5(
+  if (linked) return /* @__PURE__ */ jsxs6(
     LinkedRow,
     {
       gap: 8,
       align: "center",
       children: [
-        /* @__PURE__ */ jsx5(Typography2.Text, { type: "secondary", children: "Linked to Linear ticket" }),
-        /* @__PURE__ */ jsx5(
+        /* @__PURE__ */ jsx6(Typography2.Text, { type: "secondary", children: "Linked to Linear ticket" }),
+        /* @__PURE__ */ jsx6(
           Tag,
           {
             closable: true,
@@ -1778,9 +1798,9 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
       ]
     }
   );
-  return /* @__PURE__ */ jsxs5(Picker, { children: [
-    /* @__PURE__ */ jsxs5(Flex4, { gap: 8, children: [
-      /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsxs6(Picker, { children: [
+    /* @__PURE__ */ jsxs6(Flex4, { gap: 8, children: [
+      /* @__PURE__ */ jsx6(
         TicketInput,
         {
           value: text,
@@ -1793,8 +1813,8 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
           popupMatchSelectWidth: true
         }
       ),
-      /* @__PURE__ */ jsx5(
-        Button5,
+      /* @__PURE__ */ jsx6(
+        Button6,
         {
           loading: busy,
           disabled: !text.trim(),
@@ -1803,22 +1823,26 @@ var NewTask = ({ ctx, open, linked, onPick, onClear }) => {
         }
       )
     ] }),
-    error && /* @__PURE__ */ jsx5(Typography2.Text, { type: "secondary", children: error })
+    error && /* @__PURE__ */ jsx6(Typography2.Text, { type: "secondary", children: error })
   ] });
 };
 var Tab = ({ ctx }) => {
-  const [cached] = useState4(readTabCache);
-  const [status, setStatus] = useState4(null);
-  const [teams, setTeams] = useState4(cached?.teams ?? []);
-  const [teamsLoaded, setTeamsLoaded] = useState4(false);
-  const [defaultTeam, setDefaultTeam] = useState4(cached?.defaultTeam);
-  const [reload, setReload] = useState4(0);
-  const [teamsError, setTeamsError] = useState4(null);
-  const latest = useRef2(0);
-  const [view, setView] = useState4(readView);
-  const [config, setConfig] = useState4(cached?.config ?? { defaultTriageSkill: "triage-investigation", showTriage: true });
-  const [mineCount, setMineCount] = useState4(null);
-  const [triageCount, setTriageCount] = useState4(null);
+  const [cached] = useState5(readTabCache);
+  const [status, setStatus] = useState5(null);
+  const [teams, setTeams] = useState5(cached?.teams ?? []);
+  const [teamsLoaded, setTeamsLoaded] = useState5(false);
+  const [defaultTeam, setDefaultTeam] = useState5(cached?.defaultTeam);
+  const [reload, setReload] = useState5(0);
+  const [teamsError, setTeamsError] = useState5(null);
+  const latest = useRef3(0);
+  const [view, setView] = useState5(readView);
+  const [config, setConfig] = useState5(cached?.config ?? { defaultTriageSkill: "triage-investigation", showTriage: true });
+  const [mineCount, setMineCount] = useState5(null);
+  const [triageCount, setTriageCount] = useState5(null);
+  const [workspaceUrl, setWorkspaceUrl] = useState5(cached?.workspaceUrl);
+  const [viewStatus, setViewStatus] = useState5({ syncing: false });
+  const [refreshing, setRefreshing] = useState5(true);
+  const [filterSlot, setFilterSlot] = useState5(null);
   const choose = useCallback2((v) => {
     setView(v);
     saveView(v);
@@ -1830,7 +1854,7 @@ var Tab = ({ ctx }) => {
     if (kept?.config) saveTabCache({ ...kept, config: { ...kept.config, showTriage: false } });
     choose("mine");
   }, [ctx, choose]);
-  useEffect3(() => {
+  useEffect4(() => {
     let armed = 0;
     const onKey = (e) => {
       const el = e.target;
@@ -1847,7 +1871,7 @@ var Tab = ({ ctx }) => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [choose]);
-  const refresh = useCallback2(async (reloadViews = true) => {
+  const load = useCallback2(async (reloadViews) => {
     const mine = ++latest.current;
     const reloadNow = () => {
       if (reloadViews) setReload((n) => n + 1);
@@ -1876,8 +1900,9 @@ var Tab = ({ ctx }) => {
     setTeams(t.teams);
     setTeamsLoaded(true);
     setDefaultTeam(t.defaultTeam);
+    setWorkspaceUrl(t.workspaceUrl);
     reloadNow();
-    const remember = (c) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, config: c });
+    const remember = (c) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, workspaceUrl: t.workspaceUrl, config: c });
     remember(readTabCache()?.config);
     ctx.api("/config").then((c) => {
       setConfig(c);
@@ -1886,7 +1911,17 @@ var Tab = ({ ctx }) => {
     const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
     if (first) ctx.api(`/triage?team=${encodeURIComponent(first)}`).then((o) => setTriageCount(o.triageEnabled ? o.issues.length : null)).catch(() => setTriageCount(null));
   }, [ctx]);
-  useEffect3(() => {
+  const refresh = useCallback2(async (reloadViews = true) => {
+    setRefreshing(true);
+    const running = load(reloadViews);
+    const mine = latest.current;
+    try {
+      await running;
+    } finally {
+      if (mine === latest.current) setRefreshing(false);
+    }
+  }, [load]);
+  useEffect4(() => {
     void refresh(false);
     return ctx.on("created", () => void refresh());
   }, [ctx, refresh]);
@@ -1899,19 +1934,19 @@ var Tab = ({ ctx }) => {
     title: "Linear",
     description: "Your tickets and the triage queue, each one click from a task."
   };
-  if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsxs5(
+  if (status && !status.configured && !teams.length) return /* @__PURE__ */ jsxs6(
     Flex4,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsx5(PageHeader, { ...head }),
-        /* @__PURE__ */ jsx5(Card2, { size: "small", children: /* @__PURE__ */ jsx5(Typography2.Text, { type: "secondary", children: status.error ?? "Not set up" }) })
+        /* @__PURE__ */ jsx6(PageHeader, { ...head }),
+        /* @__PURE__ */ jsx6(Card2, { size: "small", children: /* @__PURE__ */ jsx6(Typography2.Text, { type: "secondary", children: status.error ?? "Not set up" }) })
       ]
     }
   );
-  const retryButton = /* @__PURE__ */ jsx5(
-    Button5,
+  const retryButton = /* @__PURE__ */ jsx6(
+    Button6,
     {
       size: "small",
       onClick: retryTeams,
@@ -1919,15 +1954,16 @@ var Tab = ({ ctx }) => {
     }
   );
   const myLabel = `my issues${mineCount === null ? "" : ` \xB7 ${mineCount}`}`;
-  const triageLabel = /* @__PURE__ */ jsxs5("span", { children: [
+  const triageLabel = /* @__PURE__ */ jsxs6("span", { children: [
     "triage",
-    triageCount === null ? "" : /* @__PURE__ */ jsxs5(TriageCount, { $waiting: triageCount > 0, children: [
+    triageCount === null ? "" : /* @__PURE__ */ jsxs6(TriageCount, { $waiting: triageCount > 0, children: [
       " \xB7 ",
       triageCount
     ] })
   ] });
+  const shownView = config.showTriage ? view : "mine";
   const toView = () => {
-    if (!config.showTriage || view !== "triage") return /* @__PURE__ */ jsx5(
+    if (shownView !== "triage") return /* @__PURE__ */ jsx6(
       LinearBoard,
       {
         ctx,
@@ -1935,11 +1971,13 @@ var Tab = ({ ctx }) => {
         defaultTeam,
         reloadKey: reload,
         onRetryTeams: () => void refresh(),
-        onCount: setMineCount
+        onCount: setMineCount,
+        filterSlot,
+        onStatus: setViewStatus
       }
     );
-    if (!teams.length) return /* @__PURE__ */ jsx5(Skeleton3, { active: true });
-    return /* @__PURE__ */ jsx5(
+    if (!teams.length) return /* @__PURE__ */ jsx6(Skeleton3, { active: true });
+    return /* @__PURE__ */ jsx6(
       TriageView,
       {
         ctx,
@@ -1948,12 +1986,14 @@ var Tab = ({ ctx }) => {
         skill: config.defaultTriageSkill,
         reloadKey: reload,
         onCount: setTriageCount,
-        onHide: hideTriage
+        onHide: hideTriage,
+        filterSlot,
+        onStatus: setViewStatus
       }
     );
   };
   const toBody = () => {
-    if (teamsError && !teams.length) return /* @__PURE__ */ jsx5(
+    if (teamsError && !teams.length) return /* @__PURE__ */ jsx6(
       Alert4,
       {
         type: "error",
@@ -1962,19 +2002,30 @@ var Tab = ({ ctx }) => {
         action: retryButton
       }
     );
-    if (!teams.length && teamsLoaded) return /* @__PURE__ */ jsx5(Typography2.Text, { type: "secondary", children: "No teams found in this workspace." });
-    return /* @__PURE__ */ jsxs5(
+    if (!teams.length && teamsLoaded) return /* @__PURE__ */ jsx6(Typography2.Text, { type: "secondary", children: "No teams found in this workspace." });
+    return /* @__PURE__ */ jsxs6(
       Flex4,
       {
         vertical: true,
         gap: 12,
         children: [
-          config.showTriage && /* @__PURE__ */ jsx5(
-            ViewSwitch,
+          /* @__PURE__ */ jsxs6(
+            Flex4,
             {
-              value: view,
-              onChange: choose,
-              options: [{ value: "mine", label: myLabel }, { value: "triage", label: triageLabel }]
+              gap: 16,
+              align: "center",
+              wrap: true,
+              children: [
+                config.showTriage && /* @__PURE__ */ jsx6(
+                  Segmented2,
+                  {
+                    value: view,
+                    onChange: choose,
+                    options: [{ value: "mine", label: myLabel }, { value: "triage", label: triageLabel }]
+                  }
+                ),
+                /* @__PURE__ */ jsx6(FilterSlot, { ref: setFilterSlot })
+              ]
             }
           ),
           toView()
@@ -1982,18 +2033,19 @@ var Tab = ({ ctx }) => {
       }
     );
   };
-  return /* @__PURE__ */ jsxs5(
+  return /* @__PURE__ */ jsxs6(
     Flex4,
     {
       vertical: true,
       gap: 12,
       children: [
-        /* @__PURE__ */ jsx5(PageHeader, { ...head, children: /* @__PURE__ */ jsx5(
-          Button5,
+        /* @__PURE__ */ jsx6(PageHeader, { ...head, children: /* @__PURE__ */ jsx6(
+          HeaderActions,
           {
-            size: "large",
-            onClick: () => void refresh(),
-            children: "refresh"
+            linearUrl: workspaceUrl && viewStatus.team ? toLinearViewUrl(workspaceUrl, viewStatus.team, shownView) : void 0,
+            syncedAt: viewStatus.syncedAt,
+            syncing: refreshing || viewStatus.syncing,
+            onSync: () => void refresh()
           }
         ) }),
         toBody()

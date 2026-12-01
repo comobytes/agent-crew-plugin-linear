@@ -4,10 +4,11 @@ import { defineWebPlugin, type NewTaskProps, type WebPluginContext } from '@como
 import styled from 'styled-components';
 import { clearCache, readTabCache, saveTabCache } from './boardCache';
 import { pickTeam, readTeam, takePendingDraft } from './board';
+import { HeaderActions } from './HeaderActions';
 import { LinearBoard } from './LinearBoard';
 import { PageHeader } from '@comobytes/agent-crew-ui/PageHeader';
 import { TriageView } from './TriageView';
-import { readView, saveTriageHidden, saveView, type LinearView } from './triage';
+import { readView, saveTriageHidden, saveView, toLinearViewUrl, type LinearView, type ViewStatus } from './triage';
 import { toProblemFromInternalIssue } from './linear.mappers';
 import type { LinearIssue, LinearStatus, LinearTeam, TriageList } from './linear.types';
 
@@ -23,8 +24,14 @@ const TicketInput = styled(AutoComplete<string>)`
   && { flex: 1; }
 `;
 
-const ViewSwitch = styled(Segmented<LinearView>)`
-  && { align-self: flex-start; }
+/** Where the open view puts its filters: the right side of the view switch's row. */
+const FilterSlot = styled.div`
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
 `;
 
 const TriageCount = styled.span<{ $waiting: boolean }>`
@@ -120,6 +127,11 @@ const Tab = ({ ctx }: TabProps) => {
   const [config, setConfig] = useState(cached?.config ?? { defaultTriageSkill: 'triage-investigation', showTriage: true });
   const [mineCount, setMineCount] = useState<number | null>(null);
   const [triageCount, setTriageCount] = useState<number | null>(null);
+  const [workspaceUrl, setWorkspaceUrl] = useState(cached?.workspaceUrl);
+  const [viewStatus, setViewStatus] = useState<ViewStatus>({ syncing: false });
+  // True while Sync (or the first load) asks for the status and the teams, before the view reloads.
+  const [refreshing, setRefreshing] = useState(true);
+  const [filterSlot, setFilterSlot] = useState<HTMLDivElement | null>(null);
 
   const choose = useCallback((v: LinearView) => { setView(v); saveView(v); }, []);
   const hideTriage = useCallback(async () => {
@@ -144,7 +156,7 @@ const Tab = ({ ctx }: TabProps) => {
   }, [choose]);
 
   /** `reloadViews` makes the board and triage fetch again; on mount they already are. */
-  const refresh = useCallback(async (reloadViews = true) => {
+  const load = useCallback(async (reloadViews: boolean) => {
     const mine = ++latest.current;
     const reloadNow = () => { if (reloadViews) setReload((n) => n + 1); };
     const s = await ctx.api<LinearStatus>('/status').catch((e: Error) => ({ configured: false, error: e.message }) as LinearStatus);
@@ -156,9 +168,10 @@ const Tab = ({ ctx }: TabProps) => {
       else reloadNow();
       return;
     }
-    let t: { teams: LinearTeam[]; defaultTeam?: string };
+    type Teams = { teams: LinearTeam[]; defaultTeam?: string; workspaceUrl?: string };
+    let t: Teams;
     try {
-      t = await ctx.api<{ teams: LinearTeam[]; defaultTeam?: string }>('/teams');
+      t = await ctx.api<Teams>('/teams');
     } catch (e) {
       if (mine !== latest.current) return;
       setTeamsError((e as Error).message);
@@ -170,13 +183,22 @@ const Tab = ({ ctx }: TabProps) => {
     setTeams(t.teams);
     setTeamsLoaded(true);
     setDefaultTeam(t.defaultTeam);
+    setWorkspaceUrl(t.workspaceUrl);
     reloadNow();
-    const remember = (c?: typeof config) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, config: c });
+    const remember = (c?: typeof config) => saveTabCache({ teams: t.teams, defaultTeam: t.defaultTeam, workspaceUrl: t.workspaceUrl, config: c });
     remember(readTabCache()?.config);
     ctx.api<typeof config>('/config').then((c) => { setConfig(c); remember(c); }).catch(() => undefined);
     const first = pickTeam(t.teams, readTeam(), t.defaultTeam);
     if (first) ctx.api<TriageList>(`/triage?team=${encodeURIComponent(first)}`).then((o) => setTriageCount(o.triageEnabled ? o.issues.length : null)).catch(() => setTriageCount(null));
   }, [ctx]);
+
+  const refresh = useCallback(async (reloadViews = true) => {
+    setRefreshing(true);
+    const running = load(reloadViews);
+    const mine = latest.current;
+    // An older call that ends late must not re-enable Sync while a newer one runs.
+    try { await running; } finally { if (mine === latest.current) setRefreshing(false); }
+  }, [load]);
 
   useEffect(() => { void refresh(false); return ctx.on('created', () => void refresh()); }, [ctx, refresh]);
 
@@ -214,9 +236,11 @@ const Tab = ({ ctx }: TabProps) => {
   const myLabel = `my issues${mineCount === null ? '' : ` · ${mineCount}`}`;
   const triageLabel = <span>triage{triageCount === null ? '' : <TriageCount $waiting={triageCount > 0}> · {triageCount}</TriageCount>}</span>;
 
+  const shownView: LinearView = config.showTriage ? view : 'mine';
+
   /** The view under the switch. Triage picks its team when it mounts, so it waits for the teams. */
   const toView = () => {
-    if (!config.showTriage || view !== 'triage') return (
+    if (shownView !== 'triage') return (
       <LinearBoard
         ctx={ctx}
         teams={teams}
@@ -224,6 +248,8 @@ const Tab = ({ ctx }: TabProps) => {
         reloadKey={reload}
         onRetryTeams={() => void refresh()}
         onCount={setMineCount}
+        filterSlot={filterSlot}
+        onStatus={setViewStatus}
       />
     );
     if (!teams.length) return <Skeleton active />;
@@ -236,6 +262,8 @@ const Tab = ({ ctx }: TabProps) => {
         reloadKey={reload}
         onCount={setTriageCount}
         onHide={hideTriage}
+        filterSlot={filterSlot}
+        onStatus={setViewStatus}
       />
     );
   };
@@ -255,13 +283,20 @@ const Tab = ({ ctx }: TabProps) => {
         vertical
         gap={12}
       >
-        {config.showTriage && (
-          <ViewSwitch
-            value={view}
-            onChange={choose}
-            options={[{ value: 'mine', label: myLabel }, { value: 'triage', label: triageLabel }]}
-          />
-        )}
+        <Flex
+          gap={16}
+          align="center"
+          wrap
+        >
+          {config.showTriage && (
+            <Segmented<LinearView>
+              value={view}
+              onChange={choose}
+              options={[{ value: 'mine', label: myLabel }, { value: 'triage', label: triageLabel }]}
+            />
+          )}
+          <FilterSlot ref={setFilterSlot} />
+        </Flex>
         {toView()}
       </Flex>
     );
@@ -273,12 +308,12 @@ const Tab = ({ ctx }: TabProps) => {
       gap={12}
     >
       <PageHeader {...head}>
-        <Button
-          size="large"
-          onClick={() => void refresh()}
-        >
-          refresh
-        </Button>
+        <HeaderActions
+          linearUrl={workspaceUrl && viewStatus.team ? toLinearViewUrl(workspaceUrl, viewStatus.team, shownView) : undefined}
+          syncedAt={viewStatus.syncedAt}
+          syncing={refreshing || viewStatus.syncing}
+          onSync={() => void refresh()}
+        />
       </PageHeader>
       {toBody()}
     </Flex>

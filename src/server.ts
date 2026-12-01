@@ -15,7 +15,8 @@ export const createLinearPlugin = (repo: LinearRepository) => {
         .get('/status', () => linear.status())
         .get('/teams', async () => {
           const defaultTeam = String(ctx.settings.get().defaultTeam ?? '').trim();
-          return { teams: await linear.teams(), ...(defaultTeam ? { defaultTeam } : {}) };
+          const [teams, workspaceUrl] = await Promise.all([linear.teams(), linear.workspaceUrl()]);
+          return { teams, ...(defaultTeam ? { defaultTeam } : {}), ...(workspaceUrl ? { workspaceUrl } : {}) };
         })
         .get('/states', async (req) => ({ states: await linear.states(req.query.get('team')) }))
       // Without `team` this stays the flat list of my open issues the New Task picker uses.

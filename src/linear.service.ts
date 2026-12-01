@@ -133,6 +133,11 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
     }
   };
 
+  /** `https://linear.app/<workspace>`. Only used for links, so a workspace that cannot be read gives none. */
+  const toWorkspaceUrl = (key: string): Promise<string | undefined> => repo.graphql<{ organization: { urlKey?: string } }>(key, WORKSPACE_QUERY, {})
+    .then((d) => (d.organization.urlKey ? `https://linear.app/${encodeURIComponent(d.organization.urlKey)}` : undefined))
+    .catch(() => undefined);
+
   return {
     async status(): Promise<LinearStatus> {
       if (!String(getSettings().apiKey ?? '').trim()) return { configured: false, error: NO_KEY };
@@ -143,6 +148,8 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
     },
 
     teams: () => session(teamsIn),
+
+    workspaceUrl: async (): Promise<string | undefined> => toWorkspaceUrl(apiKey()),
 
     mine: () => session(async (s) =>
       fromRawListToInternalIssues(toArrayFromInternalJson(fromTextToInternalJson(await run(s, TOOLS.listIssues, { assignee: 'me', includeArchived: false, limit: 30, orderBy: 'updatedAt' })))),
@@ -212,8 +219,8 @@ export function createLinearService(repo: LinearRepository, getSettings: () => R
       const { team: t, states } = await session((s) => scope(s, team, undefined));
       if (!states.some((st) => st.type === 'triage')) {
         // The link is a convenience: if the workspace cannot be read, still say triage is off.
-        const urlKey = await repo.graphql<{ organization: { urlKey?: string } }>(key, WORKSPACE_QUERY, {}).then((d) => d.organization.urlKey).catch(() => undefined);
-        return { triageEnabled: false, issues: [], ...(urlKey ? { settingsUrl: `https://linear.app/${encodeURIComponent(urlKey)}/settings/teams/${encodeURIComponent(t.key)}/triage` } : {}) };
+        const workspaceUrl = await toWorkspaceUrl(key);
+        return { triageEnabled: false, issues: [], ...(workspaceUrl ? { settingsUrl: `${workspaceUrl}/settings/teams/${encodeURIComponent(t.key)}/triage` } : {}) };
       }
       type Page = { issues: { nodes: unknown[]; pageInfo: { hasNextPage: boolean; endCursor?: string | null } } };
       const issues: TriageList['issues'] = [];
