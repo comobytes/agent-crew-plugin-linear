@@ -2,6 +2,7 @@ import { definePlugin } from '@comobytes/agent-crew-sdk';
 import { toTextFromInternalIssue } from './linear.mappers.js';
 import { linearRepository, type LinearRepository } from './linear.repository.js';
 import { createLinearService } from './linear.service.js';
+import { createPrSync, PR_SYNC_INTERVAL_MS } from './prSync.js';
 
 /** The plugin over a repository, so tests can stub Linear. */
 export const createLinearPlugin = (repo: LinearRepository) => {
@@ -68,6 +69,22 @@ export const createLinearPlugin = (repo: LinearRepository) => {
           },
         },
       );
+
+      const syncPrs = createPrSync({
+        pluginId: ctx.id,
+        runs: ctx.runs,
+        isConfigured: () => !!String(ctx.settings.get().apiKey ?? '').trim(),
+        attach: async (a) => {
+          await linear.attachPr(a);
+          ctx.log.info(`Attached ${a.url} to ${a.key}`);
+        },
+        warn: (m) => ctx.log.warn(m),
+      });
+      const unsubscribe = ctx.runs.onStatus(() => syncPrs());
+      const timer = setInterval(() => void syncPrs(), PR_SYNC_INTERVAL_MS);
+      timer.unref();
+      void syncPrs();
+      return () => { clearInterval(timer); unsubscribe(); };
     },
 
     /** The one method is the MCP server with the API key: connect with it and list the tools. */

@@ -19229,6 +19229,9 @@ var TRIAGE_QUERY = `query Triage($team: ID!, $after: String) {
     pageInfo { hasNextPage endCursor }
   }
 }`;
+var LINK_PR_MUTATION = `mutation LinkPr($issueId: String!, $url: String!, $title: String) {
+  attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success }
+}`;
 var WORKSPACE_QUERY = `query Workspace { organization { urlKey } }`;
 function createLinearService(repo, getSettings) {
   const apiKey = () => {
@@ -19395,6 +19398,11 @@ function createLinearService(repo, getSettings) {
       }
       return { triageEnabled: true, issues };
     },
+    /** Attaches a pull request to a ticket, by its key. */
+    attachPr: async ({ key, url: url2, title }) => {
+      const data = await repo.graphql(apiKey(), LINK_PR_MUTATION, { issueId: key, url: url2, title });
+      if (!data.attachmentLinkURL?.success) throw new Error("Linear did not confirm the attachment");
+    },
     issue: (rawKey) => {
       const key = toKeyFromInternalInput(rawKey);
       if (!key) throw new Error("Enter a ticket key like ENG-123 or paste its URL");
@@ -19424,6 +19432,45 @@ function createLinearService(repo, getSettings) {
     }
   };
 }
+
+// src/prSync.ts
+var PR_SYNC_INTERVAL_MS = 3e4;
+var MAX_RETRY_DELAY_MS = 60 * 6e4;
+var toPrAttachmentsFromRun = (run, pluginId) => {
+  const url2 = run.prUrl;
+  if (!url2) return [];
+  return run.links.flatMap((l) => {
+    const key = l.plugin === pluginId ? toKeyFromInternalInput(l.label) : void 0;
+    return key ? [{ key, url: url2, title: run.title }] : [];
+  });
+};
+var createPrSync = ({ pluginId, runs, isConfigured, attach, warn, now = Date.now }) => {
+  const done = /* @__PURE__ */ new Set();
+  const failed = /* @__PURE__ */ new Map();
+  let running = null;
+  const pass = async () => {
+    if (!isConfigured()) return;
+    for (const a of runs.list().flatMap((r) => toPrAttachmentsFromRun(r, pluginId))) {
+      const id = `${a.key} ${a.url}`;
+      if (done.has(id) || now() < (failed.get(id)?.retryAt ?? 0)) continue;
+      try {
+        await attach(a);
+        done.add(id);
+        failed.delete(id);
+      } catch (e) {
+        const tries = (failed.get(id)?.tries ?? 0) + 1;
+        failed.set(id, { tries, retryAt: now() + Math.min(PR_SYNC_INTERVAL_MS * 2 ** tries, MAX_RETRY_DELAY_MS) });
+        warn(`Could not attach ${a.url} to ${a.key}: ${e.message}`);
+      }
+    }
+  };
+  return () => {
+    running ??= pass().catch((e) => warn(`PR sync failed: ${e.message}`)).finally(() => {
+      running = null;
+    });
+    return running;
+  };
+};
 
 // src/server.ts
 var createLinearPlugin = (repo) => {
@@ -19479,6 +19526,24 @@ ${i.url ?? ""}`;
           }
         }
       );
+      const syncPrs = createPrSync({
+        pluginId: ctx.id,
+        runs: ctx.runs,
+        isConfigured: () => !!String(ctx.settings.get().apiKey ?? "").trim(),
+        attach: async (a) => {
+          await linear.attachPr(a);
+          ctx.log.info(`Attached ${a.url} to ${a.key}`);
+        },
+        warn: (m) => ctx.log.warn(m)
+      });
+      const unsubscribe = ctx.runs.onStatus(() => syncPrs());
+      const timer = setInterval(() => void syncPrs(), PR_SYNC_INTERVAL_MS);
+      timer.unref();
+      void syncPrs();
+      return () => {
+        clearInterval(timer);
+        unsubscribe();
+      };
     },
     /** The one method is the MCP server with the API key: connect with it and list the tools. */
     async checkAuth() {
